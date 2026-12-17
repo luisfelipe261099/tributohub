@@ -33,7 +33,7 @@ export default async function DashboardPage() {
           </p>
         </div>
         <span className="self-start rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-500 sm:self-auto">
-          Vigência CBS plena: 01/01/2027
+          IBS e CBS: cobrança a partir de 01/01/2027
         </span>
       </div>
 

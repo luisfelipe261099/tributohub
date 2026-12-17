@@ -1,0 +1,21 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Noto Sans', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --shadow-xs: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+}
+
+:root {
+  --brand: #4f46e5;
+}
+
+body {
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+  @page { size: A4; margin: 14mm; }
+}

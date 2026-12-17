@@ -1,0 +1,9 @@
+node_modules
+.next
+.env
+.env.local
+dev/.pgdata
+*.tsbuildinfo
+next-env.d.ts
+dev/shots
+public/demo

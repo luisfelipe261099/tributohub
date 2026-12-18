@@ -1,13 +1,14 @@
 'use client';
-import { ChevronRight, LayoutDashboard, LogOut, Menu, Radar, Settings, UploadCloud, UserPlus, X } from 'lucide-react';
+import { ChevronRight, CircleUserRound, LayoutDashboard, LogOut, Menu, Radar, Settings, Sparkles, UploadCloud, UserPlus, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { OfficeMark } from '@/components/office-mark';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import type { Office } from '@/lib/session';
 import { logout } from '@/app/(auth)/actions';
+import { WelcomeTour } from './onboarding';
 import { UploadModal, type ClientOption } from './upload-modal';
 
 const PLAN_LABEL: Record<string, string> = { trial: 'Teste', active: 'Ativo', past_due: 'Pagamento pendente', canceled: 'Cancelado' };
@@ -19,6 +20,8 @@ export function Shell({
   userEmail,
   clients,
   radarCount,
+  userName,
+  onboarding,
 }: {
   children: React.ReactNode;
   office: Office;
@@ -26,10 +29,17 @@ export function Shell({
   userEmail: string;
   clients: ClientOption[];
   radarCount: number;
+  userName: string | null;
+  onboarding: { done: number; total: number; completed: boolean; firstAccess: boolean };
 }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
+  useEffect(() => {
+    const open = () => setUploadOpen(true);
+    window.addEventListener('th:open-upload', open);
+    return () => window.removeEventListener('th:open-upload', open);
+  }, []);
   const currentClientId = pathname.match(/^\/clients\/([0-9a-f-]{36})/)?.[1];
   const currentClient = clients.find((c) => c.id === currentClientId);
 
@@ -43,12 +53,23 @@ export function Shell({
           ? 'Radar Comercial B2B'
           : pathname.startsWith('/settings')
             ? 'Configurações White-Label'
-            : '';
+            : pathname.startsWith('/perfil')
+              ? 'Meu perfil'
+              : pathname.startsWith('/primeiros-passos')
+                ? 'Primeiros passos'
+                : '';
 
   const nav = [
     { href: '/dashboard', label: 'Dashboard Geral', icon: LayoutDashboard, active: pathname.startsWith('/dashboard') || !!currentClient },
     { href: '/clients/new', label: 'Novo Cliente', icon: UserPlus, active: pathname.startsWith('/clients/new') },
     { href: '/radar', label: 'Radar Comercial B2B', icon: Radar, active: pathname.startsWith('/radar'), badge: radarCount },
+  ];
+  const navAccount = [
+    {
+      href: '/primeiros-passos', label: 'Primeiros passos', icon: Sparkles, active: pathname.startsWith('/primeiros-passos'),
+      tag: onboarding.completed ? undefined : `${onboarding.done}/${onboarding.total}`,
+    },
+    { href: '/perfil', label: 'Meu perfil', icon: CircleUserRound, active: pathname.startsWith('/perfil'), tag: undefined },
   ];
 
   const Sidebar = (
@@ -89,16 +110,32 @@ export function Shell({
           <Settings className="h-4 w-4" />
           White-Label
         </Link>
+        <p className="px-3 pt-5 pb-1 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">Conta</p>
+        {navAccount.map((n) => (
+          <Link
+            key={n.href}
+            href={n.href}
+            onClick={() => setMobileOpen(false)}
+            className={cn(
+              'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition',
+              n.active ? 'bg-slate-100 text-slate-900' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
+            )}
+          >
+            <n.icon className="h-4 w-4" />
+            {n.label}
+            {n.tag && <span className="ml-auto rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700">{n.tag}</span>}
+          </Link>
+        ))}
       </nav>
       <div className="border-t border-slate-200/80 p-3">
         <div className="flex items-center gap-3 rounded-xl border border-slate-200/80 bg-slate-50 p-3">
           <OfficeMark name={office.name} logoUrl={office.logo_url} color={office.primary_color} />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-semibold text-slate-900">{office.name}</p>
+          <Link href="/perfil" onClick={() => setMobileOpen(false)} className="min-w-0 flex-1 hover:opacity-80">
+            <p className="truncate text-xs font-semibold text-slate-900">{userName || office.name}</p>
             <p className="truncate text-[11px] text-slate-500" title={userEmail}>
-              Plano · {PLAN_LABEL[office.plan_status] ?? office.plan_status}
+              {userName ? office.name : `Plano · ${PLAN_LABEL[office.plan_status] ?? office.plan_status}`}
             </p>
-          </div>
+          </Link>
           <form action={logout}>
             <button title="Sair" className="cursor-pointer rounded-md p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700">
               <LogOut className="h-4 w-4" />
@@ -143,6 +180,7 @@ export function Shell({
         </header>
         <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-8">{children}</main>
       </div>
+      <WelcomeTour show={onboarding.firstAccess} />
       <UploadModal open={uploadOpen} onClose={() => setUploadOpen(false)} clients={clients} defaultClientId={currentClientId} />
     </div>
   );

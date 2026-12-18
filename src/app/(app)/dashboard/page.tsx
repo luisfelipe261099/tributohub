@@ -1,12 +1,14 @@
 import { Building2, FileCheck2, ShieldAlert, TrendingUp, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { buttonClass } from '@/components/ui/button';
-import { getClients, getContext } from '@/lib/session';
+import { OnboardingChecklist } from '@/components/app/onboarding';
+import { getClients, getContext, getOnboarding } from '@/lib/session';
 import { ClientsTable } from './clients-table';
 
 export default async function DashboardPage() {
   const { supabase, office } = await getContext();
   const clients = await getClients();
+  const onboarding = await getOnboarding();
   const since = new Date(Date.now() - 7 * 864e5).toISOString();
   const { data: batches } = await supabase.from('audit_batches').select('parsed_files, created_at').gte('created_at', since);
 
@@ -36,6 +38,8 @@ export default async function DashboardPage() {
           IBS e CBS: cobrança a partir de 01/01/2027
         </span>
       </div>
+
+      {!onboarding.completed && <OnboardingChecklist steps={onboarding.steps} doneCount={onboarding.doneCount} compact />}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {kpis.map((k) => (

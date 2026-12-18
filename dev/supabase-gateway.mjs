@@ -293,6 +293,14 @@ async function handleAuth(req, res, url, bearer) {
     if (!rows.length) return json(res, 404, { code: 404, msg: 'User not found' });
     return json(res, 200, userJson(rows[0]));
   }
+  if (p === 'user' && req.method === 'PUT') {
+    const claims = verify(bearer);
+    if (!claims?.sub) return json(res, 401, { code: 401, error_code: 'bad_jwt', msg: 'invalid JWT' });
+    const b = JSON.parse((await readBody(req)).toString());
+    if (b.password) await pool.query(`update auth.users set encrypted_password = extensions.crypt($2, extensions.gen_salt('bf')) where id = $1`, [claims.sub, b.password]);
+    const { rows } = await pool.query('select * from auth.users where id = $1', [claims.sub]);
+    return json(res, 200, userJson(rows[0]));
+  }
   if (p === 'logout') return json(res, 204, undefined);
   json(res, 404, { msg: `auth route ${p} not implemented in dev gateway` });
 }

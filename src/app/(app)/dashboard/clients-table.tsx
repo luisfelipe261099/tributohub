@@ -19,7 +19,7 @@ export function ClientsTable({ clients, threshold }: { clients: ClientRow[]; thr
   }, [clients, q]);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+    <div data-tour="clients" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
       <div className="flex flex-col justify-between gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:px-6">
         <div>
           <h2 className="text-sm font-semibold text-slate-900">Diagnóstico por Empresa</h2>
@@ -48,7 +48,7 @@ export function ClientsTable({ clients, threshold }: { clients: ClientRow[]; thr
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 text-sm">
-            {filtered.map((c) => {
+            {filtered.map((c, idx) => {
               const hybrid = c.tax_regime === 'simples_nacional' && (c.b2b_revenue_percent ?? 0) > threshold;
               return (
                 <tr key={c.id} onClick={() => router.push(`/clients/${c.id}`)} className="group cursor-pointer transition hover:bg-slate-50/80">
@@ -76,6 +76,7 @@ export function ClientsTable({ clients, threshold }: { clients: ClientRow[]; thr
                   <td className="px-6 py-3.5 text-right whitespace-nowrap">
                     <Link
                       href={`/clients/${c.id}`}
+                      data-tour={idx === 0 ? 'open-diagnostic' : undefined}
                       onClick={(e) => e.stopPropagation()}
                       className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
                     >

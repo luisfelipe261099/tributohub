@@ -438,12 +438,11 @@ insert into public.tax_rules (code_type, ncm_prefix, expected_cclasstrib, rate_t
 ('NBS', '',         '000001', 'integral',      'Serviços com tributação integral (regra padrão)', 'LC 214/2025', false);
 
 -- ---------------------------------------------------------------------
--- 10. Perfil e primeiro acesso
+-- 10. Perfil: cada pessoa edita o próprio nome
 -- ---------------------------------------------------------------------
-alter table public.users add column if not exists onboarding_completed_at timestamptz;
 
 drop policy if exists users_update_self on public.users;
 create policy users_update_self on public.users for update to authenticated
   using (id = (select auth.uid())) with check (id = (select auth.uid()));
 revoke update on public.users from authenticated;
-grant update (name, onboarding_completed_at) on public.users to authenticated;
+grant update (name) on public.users to authenticated;

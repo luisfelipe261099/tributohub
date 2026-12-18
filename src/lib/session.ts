@@ -78,63 +78,10 @@ export interface Profile {
   name: string | null;
   role: 'owner' | 'admin' | 'member';
   created_at: string;
-  onboarding_completed_at?: string | null;
 }
 
 export const getProfile = cache(async () => {
   const { supabase, user } = await getContext();
-  // select * para tolerar bancos ainda sem a coluna onboarding_completed_at
   const { data } = await supabase.from('users').select('*').eq('id', user.id).maybeSingle<Profile>();
   return data ?? { id: user.id, email: user.email ?? '', name: null, role: 'owner' as const, created_at: user.created_at };
-});
-
-export interface OnboardingStep {
-  id: 'marca' | 'cliente' | 'upload' | 'portal';
-  title: string;
-  description: string;
-  done: boolean;
-  href?: string;
-  action?: 'upload';
-  cta: string;
-}
-
-/** Checklist de primeiro acesso, calculado pelos dados reais do escritório. */
-export const getOnboarding = cache(async () => {
-  const { supabase, office } = await getContext();
-  const profile = await getProfile();
-  const clients = await getClients();
-  const { data: batch } = await supabase.from('audit_batches').select('id').eq('status', 'done').limit(1);
-  const firstAudited = clients.find((c) => c.last_audit_at);
-  const branded = Boolean(office.logo_url || office.whatsapp || office.primary_color.toUpperCase() !== '#4F46E5');
-  const steps: OnboardingStep[] = [
-    {
-      id: 'marca', title: 'Coloque a marca do escritório',
-      description: 'Logo, cor e WhatsApp aparecem no portal do cliente e no PDF de diagnóstico.',
-      done: branded, href: '/settings', cta: 'Abrir White-Label',
-    },
-    {
-      id: 'cliente', title: 'Cadastre o primeiro cliente',
-      description: 'CNPJ, razão social e regime tributário. Leva menos de um minuto.',
-      done: clients.length > 0, href: '/clients/new', cta: 'Cadastrar cliente',
-    },
-    {
-      id: 'upload', title: 'Envie os XMLs do cliente',
-      description: 'Arraste o .zip com as NF-e/NFS-e do mês. Não tem um à mão? Use o .zip de demonstração.',
-      done: (batch ?? []).length > 0, action: 'upload', cta: 'Enviar XMLs',
-    },
-    {
-      id: 'portal', title: 'Mande o resultado para o cliente',
-      description: 'No diagnóstico, baixe a planilha De-Para, copie a mensagem de WhatsApp e envie o link do portal.',
-      done: Boolean(profile.onboarding_completed_at),
-      href: firstAudited ? `/clients/${firstAudited.id}?tab=portal` : undefined,
-      cta: 'Abrir diagnóstico',
-    },
-  ];
-  const doneCount = steps.filter((s) => s.done).length;
-  return {
-    steps,
-    doneCount,
-    completed: Boolean(profile.onboarding_completed_at),
-    firstAccess: !profile.onboarding_completed_at && clients.length === 0,
-  };
 });

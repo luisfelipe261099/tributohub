@@ -1,14 +1,14 @@
 'use client';
-import { ChevronRight, CircleUserRound, LayoutDashboard, LogOut, Menu, Radar, Settings, Sparkles, UploadCloud, UserPlus, X } from 'lucide-react';
+import { ChevronRight, CircleHelp, CircleUserRound, LayoutDashboard, LogOut, Menu, Radar, Settings, UploadCloud, UserPlus, X } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { OfficeMark } from '@/components/office-mark';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import type { Office } from '@/lib/session';
 import { logout } from '@/app/(auth)/actions';
-import { WelcomeTour } from './onboarding';
+import { GuidedTour, startTour } from './guided-tour';
 import { UploadModal, type ClientOption } from './upload-modal';
 
 const PLAN_LABEL: Record<string, string> = { trial: 'Teste', active: 'Ativo', past_due: 'Pagamento pendente', canceled: 'Cancelado' };
@@ -21,7 +21,7 @@ export function Shell({
   clients,
   radarCount,
   userName,
-  onboarding,
+  userId,
 }: {
   children: React.ReactNode;
   office: Office;
@@ -30,9 +30,15 @@ export function Shell({
   clients: ClientOption[];
   radarCount: number;
   userName: string | null;
-  onboarding: { done: number; total: number; completed: boolean; firstAccess: boolean };
+  userId: string;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const openHelp = () => {
+    if (pathname.startsWith('/dashboard')) return startTour();
+    try { localStorage.setItem('th_tour_start', '1'); } catch {}
+    router.push('/dashboard');
+  };
   const [mobileOpen, setMobileOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   useEffect(() => {
@@ -55,21 +61,15 @@ export function Shell({
             ? 'Configurações White-Label'
             : pathname.startsWith('/perfil')
               ? 'Meu perfil'
-              : pathname.startsWith('/primeiros-passos')
-                ? 'Primeiros passos'
-                : '';
+              : '';
 
   const nav = [
-    { href: '/dashboard', label: 'Dashboard Geral', icon: LayoutDashboard, active: pathname.startsWith('/dashboard') || !!currentClient },
-    { href: '/clients/new', label: 'Novo Cliente', icon: UserPlus, active: pathname.startsWith('/clients/new') },
-    { href: '/radar', label: 'Radar Comercial B2B', icon: Radar, active: pathname.startsWith('/radar'), badge: radarCount },
+    { href: '/dashboard', label: 'Dashboard Geral', icon: LayoutDashboard, active: pathname.startsWith('/dashboard') || !!currentClient, tour: 'nav-dashboard' },
+    { href: '/clients/new', label: 'Novo Cliente', icon: UserPlus, active: pathname.startsWith('/clients/new'), tour: 'nav-new-client' },
+    { href: '/radar', label: 'Radar Comercial B2B', icon: Radar, active: pathname.startsWith('/radar'), badge: radarCount, tour: 'nav-radar' },
   ];
   const navAccount = [
-    {
-      href: '/primeiros-passos', label: 'Primeiros passos', icon: Sparkles, active: pathname.startsWith('/primeiros-passos'),
-      tag: onboarding.completed ? undefined : `${onboarding.done}/${onboarding.total}`,
-    },
-    { href: '/perfil', label: 'Meu perfil', icon: CircleUserRound, active: pathname.startsWith('/perfil'), tag: undefined },
+    { href: '/perfil', label: 'Meu perfil', icon: CircleUserRound, active: pathname.startsWith('/perfil') },
   ];
 
   const Sidebar = (
@@ -87,6 +87,7 @@ export function Shell({
           <Link
             key={n.href}
             href={n.href}
+            data-tour={n.tour}
             onClick={() => setMobileOpen(false)}
             className={cn(
               'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition',
@@ -101,6 +102,7 @@ export function Shell({
         <p className="px-3 pt-5 pb-1 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">Marca & Experiência</p>
         <Link
           href="/settings"
+          data-tour="nav-whitelabel"
           onClick={() => setMobileOpen(false)}
           className={cn(
             'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition',
@@ -123,7 +125,6 @@ export function Shell({
           >
             <n.icon className="h-4 w-4" />
             {n.label}
-            {n.tag && <span className="ml-auto rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700">{n.tag}</span>}
           </Link>
         ))}
       </nav>
@@ -172,15 +173,26 @@ export function Shell({
               <span className="truncate font-semibold text-slate-900">{title}</span>
             </div>
           </div>
-          <Button onClick={() => setUploadOpen(true)}>
+          <div className="flex items-center gap-2">
+          <button
+            onClick={openHelp}
+            data-tour="help"
+            title="Tour guiado"
+            aria-label="Abrir tour guiado"
+            className="cursor-pointer rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+          >
+            <CircleHelp className="h-5 w-5" />
+          </button>
+          <Button data-tour="upload" onClick={() => setUploadOpen(true)}>
             <UploadCloud className="h-4 w-4" />
             <span className="hidden sm:inline">Novo Upload de XML (.zip)</span>
             <span className="sm:hidden">Upload</span>
           </Button>
+          </div>
         </header>
         <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-8">{children}</main>
       </div>
-      <WelcomeTour show={onboarding.firstAccess} />
+      <GuidedTour storageKey={`th_tour_v1_${userId}`} autoStart={pathname.startsWith('/dashboard')} />
       <UploadModal open={uploadOpen} onClose={() => setUploadOpen(false)} clients={clients} defaultClientId={currentClientId} />
     </div>
   );

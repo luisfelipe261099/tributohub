@@ -1,9 +1,9 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useActionState, useEffect, useRef, useTransition } from 'react';
+import { useActionState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
-import { changePassword, saveName, setOnboardingCompleted, type ProfileState } from './actions';
+import { changePassword, saveName, type ProfileState } from './actions';
 
 const input = 'w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-300';
 
@@ -62,20 +62,15 @@ export function PasswordForm() {
 
 export function TutorialButton() {
   const router = useRouter();
-  const [pending, start] = useTransition();
   return (
     <Button
       variant="outline"
-      disabled={pending}
-      onClick={() =>
-        start(async () => {
-          await setOnboardingCompleted(false);
-          try { localStorage.removeItem('th_welcome_seen'); } catch {}
-          router.push('/primeiros-passos');
-        })
-      }
+      onClick={() => {
+        try { localStorage.setItem('th_tour_start', '1'); } catch {}
+        router.push('/dashboard');
+      }}
     >
-      Rever tutorial
+      Rever tour guiado
     </Button>
   );
 }

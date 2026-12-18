@@ -1,14 +1,12 @@
 import { Building2, FileCheck2, ShieldAlert, TrendingUp, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { buttonClass } from '@/components/ui/button';
-import { OnboardingChecklist } from '@/components/app/onboarding';
-import { getClients, getContext, getOnboarding } from '@/lib/session';
+import { getClients, getContext } from '@/lib/session';
 import { ClientsTable } from './clients-table';
 
 export default async function DashboardPage() {
   const { supabase, office } = await getContext();
   const clients = await getClients();
-  const onboarding = await getOnboarding();
   const since = new Date(Date.now() - 7 * 864e5).toISOString();
   const { data: batches } = await supabase.from('audit_batches').select('parsed_files, created_at').gte('created_at', since);
 
@@ -39,9 +37,7 @@ export default async function DashboardPage() {
         </span>
       </div>
 
-      {!onboarding.completed && <OnboardingChecklist steps={onboarding.steps} doneCount={onboarding.doneCount} compact />}
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div data-tour="kpis" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {kpis.map((k) => (
           <div key={k.label} className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
             <div className="flex items-center justify-between">
@@ -55,7 +51,7 @@ export default async function DashboardPage() {
       </div>
 
       {clients.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
+        <div data-tour="clients" className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
           <p className="font-semibold text-slate-900">Nenhum cliente cadastrado ainda</p>
           <p className="mt-1 text-sm text-slate-500">Cadastre a primeira empresa e envie o .zip de XMLs para gerar o diagnóstico.</p>
           <Link href="/clients/new" className={buttonClass('brand', 'md', 'mt-4')}>

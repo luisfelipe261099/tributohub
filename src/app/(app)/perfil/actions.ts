@@ -29,9 +29,3 @@ export async function changePassword(_: ProfileState, form: FormData): Promise<P
   if (error) return { error: 'Não foi possível trocar a senha agora. Tente novamente.' };
   return { ok: 'Senha alterada com sucesso.' };
 }
-
-export async function setOnboardingCompleted(done: boolean) {
-  const { supabase, user } = await getContext();
-  await supabase.from('users').update({ onboarding_completed_at: done ? new Date().toISOString() : null }).eq('id', user.id);
-  revalidatePath('/', 'layout');
-}

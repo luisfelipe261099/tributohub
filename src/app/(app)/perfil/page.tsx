@@ -71,8 +71,8 @@ export default async function ProfilePage() {
 
       <section className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-xs sm:flex-row sm:items-center">
         <div>
-          <h2 className="text-sm font-semibold text-slate-900">Tutorial de primeiro acesso</h2>
-          <p className="mt-1 text-sm text-slate-500">Reveja o passo a passo para colocar o escritório para rodar no TributoHub.</p>
+          <h2 className="text-sm font-semibold text-slate-900">Tour guiado</h2>
+          <p className="mt-1 text-sm text-slate-500">Reveja o passo a passo pelas principais telas do TributoHub.</p>
         </div>
         <TutorialButton />
       </section>

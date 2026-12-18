@@ -5,13 +5,23 @@ import { createClient } from '@/lib/supabase/server';
 
 export type AuthState = { error?: string; info?: string } | undefined;
 
+function translateAuthError(message: string): string {
+  const m = message.toLowerCase();
+  if (m.includes('invalid login credentials')) return 'E-mail ou senha incorretos.';
+  if (m.includes('email not confirmed')) return 'Seu e-mail ainda não foi confirmado. Fale com o suporte do TributoHub para liberar o acesso.';
+  if (m.includes('already registered')) return 'Este e-mail já tem conta. Use a opção Entrar.';
+  if (m.includes('rate limit')) return 'Muitas tentativas em pouco tempo. Aguarde alguns minutos e tente de novo.';
+  if (m.includes('password')) return 'Senha fraca: use pelo menos 8 caracteres.';
+  return 'Não foi possível concluir agora. Tente novamente em instantes.';
+}
+
 export async function login(_: AuthState, form: FormData): Promise<AuthState> {
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({
     email: String(form.get('email') ?? '').trim(),
     password: String(form.get('password') ?? ''),
   });
-  if (error) return { error: error.message === 'Invalid login credentials' ? 'E-mail ou senha incorretos.' : error.message };
+  if (error) return { error: translateAuthError(error.message) };
   redirect('/dashboard');
 }
 
@@ -32,7 +42,7 @@ export async function signup(_: AuthState, form: FormData): Promise<AuthState> {
       emailRedirectTo: `${await appUrl()}/auth/callback`,
     },
   });
-  if (error) return { error: error.message };
+  if (error) return { error: translateAuthError(error.message) };
   if (!data.session) return { info: 'Conta criada! Confirme o e-mail que enviamos e depois faça login.' };
   redirect('/settings?bemvindo=1');
 }

@@ -62,7 +62,8 @@ export class Validator {
 
     if (!isService) {
       if (!code || !/^\d{8}$/.test(code)) codes.push('NCM_INVALID');
-      else if (code === '00000000' || code.endsWith('0000')) codes.push('NCM_GENERIC');
+      // Muitos NCMs válidos terminam em 0000 (ex.: 0409.00.00 mel); genérico é só o "zerado"
+      else if (code === '00000000' || code.endsWith('000000')) codes.push('NCM_GENERIC');
     }
 
     if (!isService && catalogNcm && code && catalogNcm !== code) codes.push('NCM_CATALOG_DIVERGENT');

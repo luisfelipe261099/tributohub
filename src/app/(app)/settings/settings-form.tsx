@@ -97,6 +97,17 @@ export function SettingsForm({ office }: { office: Office }) {
           <label className="mb-1.5 block text-xs font-semibold text-slate-700">Limite para alerta do Radar B2B (% do faturamento para PJ)</label>
           <input name="b2b_threshold_percent" type="number" min={0} max={100} step={1} defaultValue={Number(office.b2b_threshold_percent)} className={`${input} w-32`} />
         </div>
+        <div id="retorno" className="grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2">
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700">Valor médio da consultoria de transição (R$)</label>
+            <input name="consulting_fee" type="number" min={0} step={50} defaultValue={Number(office.consulting_fee)} className={`${input} w-40`} />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700">Minutos para conferir 1 produto à mão</label>
+            <input name="minutes_per_product" type="number" min={0} max={240} step={1} defaultValue={Number(office.minutes_per_product)} className={`${input} w-32`} />
+          </div>
+          <p className="text-xs text-slate-500 sm:col-span-2">Usados no painel &ldquo;Seu retorno com a plataforma&rdquo; do Dashboard.</p>
+        </div>
         <div className="pt-2">
           <Button disabled={pending} style={{ backgroundColor: validColor }}>
             {pending ? 'Salvando…' : 'Salvar Identidade Visual'}

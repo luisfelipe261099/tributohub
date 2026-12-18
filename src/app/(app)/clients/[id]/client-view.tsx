@@ -13,6 +13,10 @@ import { useToast } from '@/components/ui/toast';
 import { formatBRL, formatCnpj, formatDateTime, formatNcm, REGIME_LABEL } from '@/lib/format';
 import type { ProductFinding } from '@/lib/fiscal/output/outputs';
 import type { ClientRow, Office } from '@/lib/session';
+import { SimulationTab, type SimProps } from './simulation-tab';
+import { SuppliersTab } from './suppliers-tab';
+import { TasksTab, type MemberOption, type TaskRow } from './tasks-tab';
+import type { SupplierRow } from '@/lib/fiscal/simulate';
 import { deleteClientAction, regeneratePortalToken, setItemsFixed, updatePortalSettings } from '../actions';
 
 type Finding = ProductFinding & { fixed: boolean };
@@ -46,8 +50,12 @@ export function ClientView(props: {
   portalUrl: string;
   whatsappMessage: string;
   appName: string;
-  initialTab: 'diagnostico' | 'radar' | 'portal';
+  initialTab: 'diagnostico' | 'simulacao' | 'fornecedores' | 'radar' | 'portal' | 'tarefas';
   isNew: boolean;
+  sim: SimProps;
+  suppliers: { rows: SupplierRow[]; totals: { purchases: number; lost: number; simplesPurchases: number }; annualized: boolean };
+  tasks: TaskRow[];
+  members: MemberOption[];
 }) {
   const { client, office, findings, batches, portalUrl } = props;
   const toast = useToast();
@@ -110,6 +118,9 @@ export function ClientView(props: {
           <Button variant="outline" onClick={copyLink}>
             <Copy className="h-4 w-4" /> Copiar Link do Portal
           </Button>
+          <a href={`/report/${client.id}/mensal`} target="_blank" rel="noreferrer" className={buttonClass('outline')}>
+            <FileText className="h-4 w-4" /> Relatório do mês
+          </a>
           <a href={portalUrl} target="_blank" rel="noreferrer" className={buttonClass('brand')}>
             <Eye className="h-4 w-4" /> Ver como Cliente
           </a>
@@ -120,8 +131,11 @@ export function ClientView(props: {
         {(
           [
             ['diagnostico', 'Diagnóstico & Auto-Correção'],
+            ['simulacao', 'Simulação de Impacto'],
+            ['fornecedores', 'Fornecedores'],
             ['radar', 'Radar Comercial B2B'],
             ['portal', 'Portal do Cliente'],
+            ['tarefas', `Tarefas${props.tasks.filter((t) => !t.done).length ? ` (${props.tasks.filter((t) => !t.done).length})` : ''}`],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -262,6 +276,17 @@ export function ClientView(props: {
           </div>
         </div>
       )}
+
+      {tab === 'simulacao' && <SimulationTab {...props.sim} />}
+      {tab === 'fornecedores' && (
+        <SuppliersTab
+          rows={props.suppliers.rows}
+          totals={props.suppliers.totals}
+          annualized={props.suppliers.annualized}
+          isSimplesClient={client.tax_regime === 'simples_nacional' || client.tax_regime === 'mei'}
+        />
+      )}
+      {tab === 'tarefas' && <TasksTab clientId={client.id} assignedTo={client.assigned_to} tasks={props.tasks} members={props.members} />}
 
       {tab === 'radar' && (
         <div className="space-y-6">

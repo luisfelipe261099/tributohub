@@ -47,7 +47,7 @@ function ibscbs(p: Prod, v: number): string {
   return `<IBSCBS><CST>${p.cst}</CST><cClassTrib>${p.cClassTrib}</cClassTrib><gIBSCBS><vBC>${v.toFixed(2)}</vBC><gIBSUF><pIBSUF>${pIbs.toFixed(4)}</pIBSUF><vIBSUF>${((v * pIbs) / 100).toFixed(2)}</vIBSUF></gIBSUF><gIBSMun><pIBSMun>0.0000</pIBSMun><vIBSMun>0.00</vIBSMun></gIBSMun><vIBS>${((v * pIbs) / 100).toFixed(2)}</vIBS><gCBS><pCBS>${pCbs.toFixed(4)}</pCBS><vCBS>${((v * pCbs) / 100).toFixed(2)}</vCBS></gCBS></gIBSCBS></IBSCBS>`;
 }
 
-function nfe(n: number, mod: '55' | '65', dest: { cnpj?: string; cpf?: string } | null, prods: Prod[], day: number, emitter = DEMO_CNPJ) {
+function nfe(n: number, mod: '55' | '65', dest: { cnpj?: string; cpf?: string } | null, prods: Prod[], day: number, emitter = DEMO_CNPJ, emitterName = 'PADARIA CENTRAL LTDA', crt = '1') {
   const cNF = String(10000000 + n).slice(-8);
   const key43 = `4126${'12'}${emitter}${mod}001${String(n).padStart(9, '0')}1${cNF}`;
   const dv = (() => {
@@ -69,7 +69,7 @@ function nfe(n: number, mod: '55' | '65', dest: { cnpj?: string; cpf?: string } 
     : '';
   return {
     name: `${key}-procNFe.xml`,
-    xml: `<?xml version="1.0" encoding="UTF-8"?><nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00"><NFe><infNFe Id="NFe${key}" versao="4.00"><ide><cUF>41</cUF><cNF>${cNF}</cNF><natOp>VENDA</natOp><mod>${mod}</mod><serie>1</serie><nNF>${n}</nNF><dhEmi>2026-12-${String(day).padStart(2, '0')}T10:00:00-03:00</dhEmi><tpNF>1</tpNF><indFinal>${dest?.cnpj ? 0 : 1}</indFinal></ide><emit><CNPJ>${emitter}</CNPJ><xNome>PADARIA CENTRAL LTDA</xNome><CRT>1</CRT></emit>${destXml}${dets}</infNFe></NFe></nfeProc>`,
+    xml: `<?xml version="1.0" encoding="UTF-8"?><nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00"><NFe><infNFe Id="NFe${key}" versao="4.00"><ide><cUF>41</cUF><cNF>${cNF}</cNF><natOp>VENDA</natOp><mod>${mod}</mod><serie>1</serie><nNF>${n}</nNF><dhEmi>2026-12-${String(day).padStart(2, '0')}T10:00:00-03:00</dhEmi><tpNF>1</tpNF><indFinal>${dest?.cnpj ? 0 : 1}</indFinal></ide><emit><CNPJ>${emitter}</CNPJ><xNome>${emitterName}</xNome><CRT>${crt}</CRT></emit>${destXml}${dets}</infNFe></NFe></nfeProc>`,
   };
 }
 
@@ -94,7 +94,7 @@ export interface DemoOptions {
 export function buildDemoFiles(opts: DemoOptions = {}): { name: string; xml: string }[] {
   const files: { name: string; xml: string }[] = [];
   const emitter = opts.cnpj ?? DEMO_CNPJ;
-  if (opts.seed) seed = opts.seed;
+  seed = opts.seed ?? 7;
   const fixRate = opts.fixRate ?? 0;
   const b2b = opts.b2bRate ?? 0.55;
   const fix = (p: Prod): Prod => (FIXED[p.code] && rnd() < fixRate ? { ...p, ...FIXED[p.code] } : p);
@@ -118,6 +118,29 @@ export function buildDemoFiles(opts: DemoOptions = {}): { name: string; xml: str
 }
 
 export { cnpjDv };
+
+/** Fornecedores fictícios: notas de ENTRADA para o cliente (compras), com regimes diferentes. */
+const SUPPLIERS = [
+  { cnpj: cnpjDv('458123670001'), name: 'DISTRIBUIDORA SOL NASCENTE LTDA', crt: '3' },
+  { cnpj: cnpjDv('302215890001'), name: 'LATICINIOS SERRA VERDE ME', crt: '1' },
+  { cnpj: cnpjDv('671104420001'), name: 'EMBALAGENS RAPIDAS ME', crt: '1' },
+  { cnpj: cnpjDv('219987650001'), name: 'JOAO HORTIFRUTI MEI', crt: '4' },
+  { cnpj: cnpjDv('550032180001'), name: 'ATACADAO CURITIBA S.A.', crt: '3' },
+];
+
+export function buildSupplierFiles(buyerCnpj: string, notes = 18, startSeed = 99): { name: string; xml: string }[] {
+  seed = startSeed;
+  const out: { name: string; xml: string }[] = [];
+  for (let n = 1; n <= notes; n++) {
+    const sup = SUPPLIERS[n % SUPPLIERS.length]!;
+    const prods = [...PRODUCTS]
+      .sort(() => rnd() - 0.5)
+      .slice(0, 2)
+      .map((p) => ({ ...p, cfop: '5102', price: p.price * 1.2 }));
+    out.push(nfe(500 + n, '55', { cnpj: buyerCnpj }, prods, 1 + (n % 15), sup.cnpj, sup.name, sup.crt));
+  }
+  return out;
+}
 
 export function buildDemoZip(opts: DemoOptions = {}): Uint8Array {
   const files = buildDemoFiles(opts);

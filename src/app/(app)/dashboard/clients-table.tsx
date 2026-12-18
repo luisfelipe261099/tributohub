@@ -7,16 +7,18 @@ import { ScoreBar, SemaphoreBadge } from '@/components/ui/badges';
 import { formatCnpj, REGIME_LABEL } from '@/lib/format';
 import type { ClientRow } from '@/lib/session';
 
-export function ClientsTable({ clients, threshold }: { clients: ClientRow[]; threshold: number }) {
+export function ClientsTable({ clients, threshold, meId }: { clients: ClientRow[]; threshold: number; meId?: string }) {
   const router = useRouter();
   const [q, setQ] = useState('');
+  const [mine, setMine] = useState(false);
+  const anyAssigned = clients.some((c) => c.assigned_to);
   const filtered = useMemo(() => {
     const s = q.toLowerCase().trim();
     const d = s.replace(/\D/g, '');
     return clients.filter(
-      (c) => !s || c.company_name.toLowerCase().includes(s) || (d && c.cnpj.includes(d)) || REGIME_LABEL[c.tax_regime].toLowerCase().includes(s),
+      (c) => (!mine || c.assigned_to === meId) && (!s || c.company_name.toLowerCase().includes(s) || (d && c.cnpj.includes(d)) || REGIME_LABEL[c.tax_regime].toLowerCase().includes(s)),
     );
-  }, [clients, q]);
+  }, [clients, q, mine, meId]);
 
   return (
     <div data-tour="clients" className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
@@ -25,6 +27,15 @@ export function ClientsTable({ clients, threshold }: { clients: ClientRow[]; thr
           <h2 className="text-sm font-semibold text-slate-900">Diagnóstico por Empresa</h2>
           <p className="text-xs text-slate-500">Ordenado automaticamente por urgência (Vermelho no topo)</p>
         </div>
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+        {anyAssigned && (
+          <button
+            onClick={() => setMine((v) => !v)}
+            className={`shrink-0 cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-medium transition ${mine ? 'border-[var(--brand)] bg-[var(--brand)] text-white' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}
+          >
+            Meus clientes
+          </button>
+        )}
         <div className="relative w-full sm:w-64">
           <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
@@ -33,6 +44,7 @@ export function ClientsTable({ clients, threshold }: { clients: ClientRow[]; thr
             placeholder="Buscar empresa ou CNPJ..."
             className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-9 text-sm focus:ring-2 focus:ring-slate-300 focus:outline-none"
           />
+        </div>
         </div>
       </div>
       <div className="overflow-x-auto">

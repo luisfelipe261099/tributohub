@@ -16,8 +16,19 @@ export async function saveBranding(_: SettingsState, form: FormData): Promise<Se
   if (name.length < 3) return { error: 'Informe o nome do escritório.' };
   if (!/^#[0-9a-fA-F]{6}$/.test(color)) return { error: 'Cor inválida (use o formato #RRGGBB).' };
   if (!(threshold >= 0 && threshold <= 100)) return { error: 'O limite B2B deve ficar entre 0 e 100.' };
+  const fee = Number(String(form.get('consulting_fee') ?? office.consulting_fee).replace(',', '.'));
+  const minutes = Number(form.get('minutes_per_product') ?? office.minutes_per_product);
+  if (!(fee >= 0 && fee <= 10_000_000)) return { error: 'Valor da consultoria inválido.' };
+  if (!(Number.isInteger(minutes) && minutes >= 0 && minutes <= 240)) return { error: 'Minutos por produto: use um número de 0 a 240.' };
 
-  const update: Record<string, unknown> = { name, primary_color: color, whatsapp: whatsapp || null, b2b_threshold_percent: threshold };
+  const update: Record<string, unknown> = {
+    name,
+    primary_color: color,
+    whatsapp: whatsapp || null,
+    b2b_threshold_percent: threshold,
+    consulting_fee: fee,
+    minutes_per_product: minutes,
+  };
 
   const logo = form.get('logo');
   if (logo instanceof File && logo.size > 0) {

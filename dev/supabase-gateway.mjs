@@ -201,8 +201,16 @@ async function handleRest(req, res, url, claims) {
   const sel = url.searchParams.get('select');
   const values = [];
 
-  if (req.method === 'GET') {
+  if (req.method === 'GET' || req.method === 'HEAD') {
     const where = await buildWhere(table, params, values);
+    if (prefer.includes('count=exact')) {
+      const n = await withRole(claims, (c) => c.query(`select count(*)::int as n from public.${q(table)} ${where}`, values)).then((r) => r.rows[0].n);
+      res.setHeader('Content-Range', n ? `0-${n - 1}/${n}` : `*/0`);
+      if (req.method === 'HEAD') {
+        res.writeHead(200);
+        return res.end();
+      }
+    }
     const limit = url.searchParams.get('limit');
     const offset = url.searchParams.get('offset');
     const sql = `select ${selectList(sel)} from public.${q(table)} ${where} ${orderBy(url.searchParams.get('order'))} ${limit ? `limit ${Number(limit)}` : ''} ${offset ? `offset ${Number(offset)}` : ''}`;
@@ -244,7 +252,9 @@ async function handleRest(req, res, url, claims) {
     const where = await buildWhere(table, params, values);
     let sql = `delete from public.${q(table)} ${where}`;
     if (returning) sql += ` returning ${selectList(sel)}`;
-    const rows = await withRole(claims, (c) => c.query(sql, values)).then((r) => r.rows);
+    const result = await withRole(claims, (c) => c.query(sql, values));
+    const rows = result.rows;
+    if (prefer.includes('count=exact')) res.setHeader('Content-Range', result.rowCount ? `0-${result.rowCount - 1}/${result.rowCount}` : '*/0');
     return returning ? respondRows(req, res, rows) : json(res, 204, undefined);
   }
   json(res, 405, { message: 'method not allowed' });

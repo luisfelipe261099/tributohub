@@ -12,6 +12,9 @@ export interface Office {
   whatsapp: string | null;
   plan_status: string;
   b2b_threshold_percent: number;
+  consulting_fee: number;
+  minutes_per_product: number;
+  rules_checked_at: string | null;
 }
 
 export interface ClientRow {
@@ -31,6 +34,8 @@ export interface ClientRow {
   portal_settings: { showCsvDownload: boolean; showTechnicalCodes: boolean; showValues: boolean };
   last_audit_at: string | null;
   created_at: string;
+  sim_settings: Record<string, unknown>;
+  assigned_to: string | null;
 }
 
 /** Sessão + escritório do usuário logado (memoizado por request). */
@@ -85,3 +90,20 @@ export const getProfile = cache(async () => {
   const { data } = await supabase.from('users').select('*').eq('id', user.id).maybeSingle<Profile>();
   return data ?? { id: user.id, email: user.email ?? '', name: null, role: 'owner' as const, created_at: user.created_at };
 });
+
+export interface Member {
+  id: string;
+  name: string | null;
+  email: string;
+  role: 'owner' | 'admin' | 'member';
+}
+
+export const getMembers = cache(async () => {
+  const { supabase } = await getContext();
+  const { data } = await supabase.from('users').select('id, name, email, role').order('created_at');
+  return (data ?? []) as Member[];
+});
+
+export function memberLabel(m: Pick<Member, 'name' | 'email'>) {
+  return m.name?.trim() || m.email.split('@')[0]!;
+}

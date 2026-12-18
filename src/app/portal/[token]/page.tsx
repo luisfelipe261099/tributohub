@@ -4,6 +4,7 @@ import { OfficeMark } from '@/components/office-mark';
 import { SEMAPHORE, type SemaphoreKey } from '@/components/ui/badges';
 import { formatBRL, formatCnpj, formatDateTime, formatNcm, REGIME_LABEL, whatsappLink } from '@/lib/format';
 import { appName } from '@/lib/session';
+import { ScoreLine } from '@/components/report/report-frame';
 import { createClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -21,6 +22,8 @@ interface PortalData {
     last_audit_at: string | null;
   };
   settings: { showCsvDownload: boolean; showTechnicalCodes: boolean; showValues: boolean };
+  history?: { date: string; score: number | null; open: number }[];
+  fixed_count?: number;
   items: {
     description: string | null;
     severity: 'atencao' | 'critico';
@@ -38,7 +41,7 @@ export default async function PortalPage({ params }: { params: Promise<{ token: 
   const supabase = await createClient();
   const { data } = await supabase.rpc('portal_get', { p_token: token });
   if (!data) notFound();
-  const { office, client, settings, items } = data as PortalData;
+  const { office, client, settings, items, history = [], fixed_count = 0 } = data as PortalData;
   const sem = SEMAPHORE[client.semaphore_status];
   const wa = whatsappLink(office.whatsapp, `Olá! Sou da ${client.company_name} e vi o portal de adequação à Reforma Tributária.`);
 
@@ -120,6 +123,19 @@ export default async function PortalPage({ params }: { params: Promise<{ token: 
             )}
           </div>
         </div>
+
+        {history.length >= 2 && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-sm font-semibold text-slate-900">Sua evolução</h2>
+              {fixed_count > 0 && <span className="text-xs font-medium text-emerald-700">{fixed_count} produto(s) já corrigido(s)</span>}
+            </div>
+            <ScoreLine
+              color={office.primary_color}
+              points={history.map((h) => ({ label: h.date.slice(8, 10) + '/' + h.date.slice(5, 7), score: h.score }))}
+            />
+          </div>
+        )}
 
         {items.length > 0 && (
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">

@@ -7,7 +7,7 @@ import { collectXmlFiles } from '@/lib/fiscal/ingest/unzip';
 import type { AuditCheck, TaxRule, TaxRegime } from '@/lib/fiscal/types';
 
 export async function refreshClientSummary(supabase: SupabaseClient, clientId: string, threshold: number) {
-  const { data: client, error: cErr } = await supabase.from('clients').select('tax_regime').eq('id', clientId).single();
+  const { data: client, error: cErr } = await supabase.from('clients').select('tax_regime, office_id').eq('id', clientId).single();
   if (cErr) throw new Error(cErr.message);
   const { data: stats, error } = await supabase.rpc('client_item_stats', { p_client_id: clientId }).single<ItemStats>();
   if (error) throw new Error(error.message);
@@ -17,6 +17,20 @@ export async function refreshClientSummary(supabase: SupabaseClient, clientId: s
     .update({ ...summary, last_audit_at: new Date().toISOString() })
     .eq('id', clientId);
   if (uErr) throw new Error(uErr.message);
+  // Histórico diário para gráficos de evolução (portal e relatório mensal)
+  await supabase.from('score_snapshots').upsert(
+    {
+      client_id: clientId,
+      office_id: client.office_id,
+      taken_on: new Date().toISOString().slice(0, 10),
+      health_score: summary.health_score,
+      semaphore_status: summary.semaphore_status,
+      open_issues: summary.open_issues,
+      critical_issues: summary.critical_issues,
+      b2b_revenue_percent: summary.b2b_revenue_percent,
+    },
+    { onConflict: 'client_id,taken_on' },
+  );
   return summary;
 }
 

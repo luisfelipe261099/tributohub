@@ -30,7 +30,8 @@ export async function signup(_: AuthState, form: FormData): Promise<AuthState> {
   const name = String(form.get('name') ?? '').trim();
   const email = String(form.get('email') ?? '').trim();
   const password = String(form.get('password') ?? '');
-  if (officeName.length < 3) return { error: 'Informe o nome do escritório.' };
+  const inviteToken = String(form.get('invite_token') ?? '').trim();
+  if (!inviteToken && officeName.length < 3) return { error: 'Informe o nome do escritório.' };
   if (password.length < 8) return { error: 'A senha precisa ter pelo menos 8 caracteres.' };
 
   const supabase = await createClient();
@@ -38,13 +39,13 @@ export async function signup(_: AuthState, form: FormData): Promise<AuthState> {
     email,
     password,
     options: {
-      data: { office_name: officeName, name },
+      data: inviteToken ? { name, invite_token: inviteToken } : { office_name: officeName, name },
       emailRedirectTo: `${await appUrl()}/auth/callback`,
     },
   });
   if (error) return { error: translateAuthError(error.message) };
   if (!data.session) return { info: 'Conta criada! Confirme o e-mail que enviamos e depois faça login.' };
-  redirect('/settings?bemvindo=1');
+  redirect(inviteToken ? '/dashboard' : '/settings?bemvindo=1');
 }
 
 export async function logout() {

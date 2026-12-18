@@ -22,6 +22,9 @@ export interface ParsedDocument {
   key: string; // chave de acesso (44 dígitos) ou id da NFS-e
   issueDate: string | null; // YYYY-MM-DD
   emitterCnpj: string | null;
+  /** CRT do emitente (NF-e): 1 Simples, 2 Simples excesso sublimite, 3 Regime normal, 4 MEI */
+  emitterCrt: string | null;
+  emitterName: string | null;
   recipientDoc: string | null;
   recipientType: RecipientType;
   /** indFinal=1 (consumidor final), quando informado */

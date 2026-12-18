@@ -10,6 +10,8 @@ export interface AuditItemRow {
   issue_date: string | null;
   direction: 'saida' | 'entrada' | 'terceiros';
   emitter_cnpj: string | null;
+  emitter_crt: string | null;
+  emitter_name: string | null;
   recipient_doc: string | null;
   recipient_type: ParsedDocument['recipientType'];
   is_b2b: boolean;
@@ -83,6 +85,8 @@ export function runAudit(
         issue_date: d.issueDate,
         direction,
         emitter_cnpj: d.emitterCnpj,
+        emitter_crt: d.emitterCrt,
+        emitter_name: d.emitterName,
         recipient_doc: d.recipientDoc,
         recipient_type: d.recipientType,
         is_b2b: d.recipientType === 'PJ',

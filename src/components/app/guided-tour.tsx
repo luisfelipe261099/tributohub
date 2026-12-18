@@ -14,8 +14,9 @@ const STEPS: Step[] = [
   { target: '[data-tour="nav-new-client"]', title: 'Cadastre seus clientes', text: 'CNPJ, razão social e regime tributário. Cada cliente ganha um diagnóstico próprio.' },
   { target: '[data-tour="kpis"]', title: 'Visão da carteira', text: 'Quantos clientes já foram auditados, quantos estão no vermelho e quantos têm oportunidade de consultoria.' },
   { target: '[data-tour="clients"]', title: 'Prioridade automática', text: 'A lista vem ordenada por urgência: vermelho no topo, com score de 0 a 100 e o percentual de vendas para empresas.' },
-  { target: '[data-tour="open-diagnostic"]', title: 'O diagnóstico do cliente', text: 'Aqui dentro estão a planilha De-Para com o código certo de cada produto, a mensagem pronta para WhatsApp, o Radar B2B e o link do portal do cliente.' },
+  { target: '[data-tour="open-diagnostic"]', title: 'O diagnóstico do cliente', text: 'Aqui dentro estão a planilha De-Para com o código certo de cada produto, a simulação de impacto 2027–2033 em PDF, a análise de fornecedores, a mensagem pronta para WhatsApp e o link do portal do cliente.' },
   { target: '[data-tour="nav-radar"]', title: 'Radar Comercial B2B', text: 'Clientes do Simples que vendem muito para empresas. Gere um PDF com a sua marca e ofereça a revisão do regime.' },
+  { target: '[data-tour="nav-rules"]', title: 'Regras sempre atualizadas', text: 'Quando uma regra da Reforma muda, todos os clientes são reauditados sozinhos e o sino avisa quem foi afetado. Você também pode criar regras próprias.' },
   { target: '[data-tour="nav-whitelabel"]', title: 'A sua marca', text: 'Logo, cor e WhatsApp do escritório aparecem no portal do cliente e no PDF. O cliente vê a sua marca, não a nossa.' },
   { target: '[data-tour="help"]', title: 'Pronto!', text: 'Quando quiser rever este tour, é só clicar neste ícone. Bom trabalho!' },
 ];

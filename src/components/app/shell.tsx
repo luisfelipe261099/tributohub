@@ -1,5 +1,5 @@
 'use client';
-import { ChevronRight, CircleHelp, CircleUserRound, LayoutDashboard, LogOut, Menu, Radar, Settings, UploadCloud, UserPlus, X } from 'lucide-react';
+import { Bell, BookOpenCheck, ChevronRight, CircleHelp, CircleUserRound, LayoutDashboard, LogOut, Menu, Radar, Settings, UploadCloud, UserPlus, Users, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -22,6 +22,7 @@ export function Shell({
   radarCount,
   userName,
   userId,
+  unreadAlerts,
 }: {
   children: React.ReactNode;
   office: Office;
@@ -31,6 +32,7 @@ export function Shell({
   radarCount: number;
   userName: string | null;
   userId: string;
+  unreadAlerts: number;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -61,14 +63,22 @@ export function Shell({
             ? 'Configurações White-Label'
             : pathname.startsWith('/perfil')
               ? 'Meu perfil'
-              : '';
+              : pathname.startsWith('/regras')
+                ? 'Regras de classificação'
+                : pathname.startsWith('/equipe')
+                  ? 'Equipe'
+                  : pathname.startsWith('/alertas')
+                    ? 'Alertas'
+                    : '';
 
   const nav = [
     { href: '/dashboard', label: 'Dashboard Geral', icon: LayoutDashboard, active: pathname.startsWith('/dashboard') || !!currentClient, tour: 'nav-dashboard' },
     { href: '/clients/new', label: 'Novo Cliente', icon: UserPlus, active: pathname.startsWith('/clients/new'), tour: 'nav-new-client' },
     { href: '/radar', label: 'Radar Comercial B2B', icon: Radar, active: pathname.startsWith('/radar'), badge: radarCount, tour: 'nav-radar' },
+    { href: '/regras', label: 'Regras e alertas', icon: BookOpenCheck, active: pathname.startsWith('/regras') || pathname.startsWith('/alertas'), tour: 'nav-rules' },
   ];
   const navAccount = [
+    { href: '/equipe', label: 'Equipe', icon: Users, active: pathname.startsWith('/equipe') },
     { href: '/perfil', label: 'Meu perfil', icon: CircleUserRound, active: pathname.startsWith('/perfil') },
   ];
 
@@ -174,6 +184,19 @@ export function Shell({
             </div>
           </div>
           <div className="flex items-center gap-2">
+          <Link
+            href="/alertas"
+            title="Alertas"
+            aria-label={unreadAlerts ? `${unreadAlerts} alertas não lidos` : 'Alertas'}
+            className="relative rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+          >
+            <Bell className="h-5 w-5" />
+            {unreadAlerts > 0 && (
+              <span className="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
+                {unreadAlerts > 9 ? '9+' : unreadAlerts}
+              </span>
+            )}
+          </Link>
           <button
             onClick={openHelp}
             data-tour="help"

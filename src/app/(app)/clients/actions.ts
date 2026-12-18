@@ -67,3 +67,54 @@ export async function setItemsFixed(clientId: string, itemCode: string, ncm: str
   await refreshClientSummary(supabase, clientId, Number(office.b2b_threshold_percent));
   revalidatePath('/', 'layout');
 }
+
+// ---------------------------------------------------------------------------
+// Simulador
+// ---------------------------------------------------------------------------
+export async function saveSimSettings(clientId: string, premises: Record<string, unknown> | null) {
+  const { supabase } = await getContext();
+  const { data: client } = await supabase.from('clients').select('tax_regime').eq('id', clientId).single();
+  if (!client) throw new Error('Cliente não encontrado');
+  const { mergePremises } = await import('@/lib/fiscal/simulate');
+  // Valida tudo antes de gravar; null = voltar a usar só os dados dos XMLs
+  const clean = premises ? mergePremises(client.tax_regime, {}, premises) : {};
+  const { error } = await supabase.from('clients').update({ sim_settings: clean }).eq('id', clientId);
+  if (error) throw new Error(error.message);
+  revalidatePath(`/clients/${clientId}`);
+}
+
+// ---------------------------------------------------------------------------
+// Responsável e tarefas
+// ---------------------------------------------------------------------------
+export async function setAssignee(clientId: string, userId: string | null) {
+  const { supabase } = await getContext();
+  const { error } = await supabase.from('clients').update({ assigned_to: userId || null }).eq('id', clientId);
+  if (error) throw new Error(error.message);
+  revalidatePath('/', 'layout');
+}
+
+export async function addTask(clientId: string, title: string, assignedTo: string | null, dueDate: string | null) {
+  const { supabase, office, user } = await getContext();
+  const t = title.trim().slice(0, 200);
+  if (!t) throw new Error('Escreva a tarefa');
+  const due = dueDate && /^\d{4}-\d{2}-\d{2}$/.test(dueDate) ? dueDate : null;
+  const { error } = await supabase
+    .from('tasks')
+    .insert({ office_id: office.id, client_id: clientId, title: t, assigned_to: assignedTo || null, due_date: due, created_by: user.id });
+  if (error) throw new Error(error.message);
+  revalidatePath('/', 'layout');
+}
+
+export async function toggleTask(taskId: string, done: boolean) {
+  const { supabase } = await getContext();
+  const { error } = await supabase.from('tasks').update({ done }).eq('id', taskId);
+  if (error) throw new Error(error.message);
+  revalidatePath('/', 'layout');
+}
+
+export async function deleteTask(taskId: string) {
+  const { supabase } = await getContext();
+  const { error } = await supabase.from('tasks').delete().eq('id', taskId);
+  if (error) throw new Error(error.message);
+  revalidatePath('/', 'layout');
+}

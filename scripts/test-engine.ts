@@ -9,6 +9,9 @@ import { summarize } from '../src/lib/fiscal/audit/score';
 import { buildDeParaCsv, buildWhatsappMessage } from '../src/lib/fiscal/output/outputs';
 import { isValidCnpj } from '../src/lib/format';
 import type { AuditCheck, TaxRule } from '../src/lib/fiscal/types';
+import { simulate, defaultPremises, mergePremises, analyzeSuppliers, annualizeFactor, ratesForYear } from '../src/lib/fiscal/simulate';
+import { revalidate, summarizeChanges, type StoredItem } from '../src/lib/fiscal/audit/reaudit';
+import { buildSupplierFiles } from '../src/lib/demo';
 
 const rules: TaxRule[] = [
   ['', '000001', 'NCM'], ['19059090', '200003', 'NCM'], ['09012', '200003', 'NCM'], ['0401', '200003', 'NCM'],
@@ -114,6 +117,82 @@ t('CSV De-Para com BOM, ; e proteção contra fórmula', () => {
 t('mensagem de WhatsApp', () => {
   const msg = buildWhatsappMessage({ officeName: 'Escritório X', companyName: 'Padaria', portalUrl: 'https://x/portal/abc', findings: [{ item_code: 'a', ncm: '1', description: 'Pão', found_cclasstrib: '', suggested_cclasstrib: '', severity: 'critico', issue_message: '', simple_message: 'Ajustar o pão', occurrences: 1, total_value: 1 }] });
   assert.ok(msg.includes('*1 ajuste(s)*') && msg.includes('Ajustar o pão') && msg.includes('https://x/portal/abc'));
+});
+
+t('transição: alíquotas por ano', () => {
+  const p = { cbsRate: 0.105, ibsRate: 0.187 };
+  assert.deepEqual(ratesForYear(p, 2026), { cbs: 0, ibs: 0 });
+  const y27 = ratesForYear(p, 2027);
+  assert.ok(Math.abs(y27.cbs - 0.104) < 1e-9 && Math.abs(y27.ibs - 0.001) < 1e-9);
+  assert.ok(Math.abs(ratesForYear(p, 2030).ibs - 0.0374) < 1e-9);
+  assert.ok(Math.abs(ratesForYear(p, 2033).ibs - 0.187) < 1e-9);
+});
+
+t('simulador regime normal: 2026 = base, PIS/Cofins somem em 2027, ICMS some em 2033', () => {
+  const p = { ...defaultPremises('lucro_presumido'), annualRevenue: 1_000_000 };
+  const r = simulate('lucro_presumido', p);
+  assert.equal(r.rows.length, 8);
+  assert.equal(r.rows[0]!.delta, 0);
+  assert.equal(r.rows[1]!.oldTaxes, 70000); // só ICMS
+  assert.equal(r.rows[7]!.oldTaxes, 0);
+  // 2033: (1 - 0,4) * 29,2% * 1 mi = 175.200
+  assert.equal(r.rows[7]!.newTaxes, 175200);
+  // Cesta básica (alíquota zero) com créditos: imposto novo não fica negativo
+  const z = simulate('lucro_presumido', { ...p, mix: { integral: 0, reducao_60: 0, reducao_30: 0, zero: 1 } });
+  assert.equal(z.rows[7]!.newTaxes, 0);
+});
+
+t('simulador Simples: compara ficar dentro x recolher por fora', () => {
+  const p = { ...defaultPremises('simples_nacional'), annualRevenue: 1_000_000, b2bShare: 0.6 };
+  const r = simulate('simples_nacional', p);
+  assert.ok(r.simples);
+  assert.equal(r.simples.inside.rows[7]!.total, 80000);
+  assert.ok(r.simples.outside.creditToBuyers2033 > r.simples.inside.creditToBuyers2033);
+  assert.ok(r.simples.recommendation.length > 20);
+  const low = simulate('simples_nacional', { ...p, b2bShare: 0.05 });
+  assert.match(low.simples!.recommendation, /Simples/);
+});
+
+t('premissas salvas inválidas caem no padrão', () => {
+  const m = mergePremises('lucro_real', { annualRevenue: 500 }, { annualRevenue: -3, cbsRate: 0.2, mix: { zero: 7 } });
+  assert.equal(m.annualRevenue, 500);
+  assert.equal(m.cbsRate, 0.2);
+  assert.equal(m.mix.zero, 0);
+  assert.equal(annualizeFactor('2026-12-01', '2026-12-15'), 12);
+  assert.ok(Math.abs(annualizeFactor('2026-01-01', '2026-06-30') - 365 / 181) < 1e-9);
+});
+
+t('fornecedores: crédito perdido com Simples e MEI', () => {
+  const p = defaultPremises('lucro_real');
+  const a = analyzeSuppliers([
+    { cnpj: '1', name: 'Normal', crt: '3', purchases: 1000 },
+    { cnpj: '2', name: 'Simples', crt: '1', purchases: 1000 },
+    { cnpj: '3', name: 'MEI', crt: '4', purchases: 1000 },
+  ], p, 2);
+  assert.equal(a.rows[0]!.regime, 'mei');
+  assert.equal(a.rows.find((r) => r.regime === 'normal')!.lostCredit, 0);
+  assert.equal(a.rows.find((r) => r.regime === 'simples')!.lostCredit, Math.round(2000 * (0.292 - 0.04) * 100) / 100);
+  assert.equal(a.totals.purchases, 6000);
+});
+
+t('demo de fornecedores gera notas de entrada com CRT', () => {
+  const files = buildSupplierFiles('61439027000170');
+  const res = runAudit(files.map((f) => ({ name: f.name, content: f.xml })), '61439027000170', rules, checks);
+  assert.equal(res.failedFiles, 0);
+  assert.ok(res.rows.every((r) => r.direction === 'entrada'));
+  assert.ok(new Set(res.rows.map((r) => r.emitter_crt)).size >= 3);
+});
+
+t('reauditoria sem XML: regra nova muda o resultado só de quem casa', () => {
+  const res = runAudit(demo.map((f) => ({ name: f.name, content: f.xml })), DEMO_CNPJ, rules, checks);
+  const stored: StoredItem[] = res.rows.map((r, i) => ({ id: `i${i}`, client_id: 'c1', doc_type: r.doc_type, item_code: r.item_code, description: r.description, ncm: r.ncm, nbs: r.nbs, cfop: r.cfop, total_value: r.total_value, found_cst: r.found_cst, found_cclasstrib: r.found_cclasstrib, suggested_cclasstrib: r.suggested_cclasstrib, rule_id: r.rule_id, severity: r.severity, check_codes: r.check_codes }));
+  assert.equal(revalidate(stored, rules, checks).length, 0, 'mesmas regras → nada muda');
+  const mel = { ...rules.find((r) => r.ncm_prefix === '0409')!, expected_cclasstrib: '000001' };
+  const changes = revalidate(stored, rules.map((r) => (r.ncm_prefix === '0409' ? mel : r)), checks);
+  assert.ok(changes.length > 0);
+  assert.ok(changes.every((c) => stored.find((s) => s.id === c.id)!.ncm?.startsWith('0409')));
+  const sum = summarizeChanges(changes).get('c1')!;
+  assert.ok(sum.better > 0);
 });
 
 console.log(`\n${passed} testes passaram.`);

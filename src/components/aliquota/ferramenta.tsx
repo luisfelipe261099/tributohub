@@ -8,6 +8,7 @@ import { caminhoDoEscritorio, corValida, limparNome } from '@/lib/aliquota/escri
 import { ATIVIDADES, ErroLeitura, lerExtrato, type CodigoAtividade } from '@/lib/aliquota/extrato';
 import { lerLista } from '@/lib/aliquota/lista';
 import { mensagemDoCliente, paginaDoResultado, rotuloCurto } from '@/lib/aliquota/mensagem';
+import { artigo } from '@/lib/artigo';
 import { Contato } from './contato';
 import { estiloMarca, Numero, Topo } from './marca';
 
@@ -306,7 +307,7 @@ export function Ferramenta({ inicial, mesInicial, origem }: { inicial: Escritori
           <div className="conversa-grade">
             <div>
               <h2 className="subtitulo">O que o seu cliente recebe</h2>
-              <p className="abre">Toque em Enviar, escolha o contato e a mensagem já vai escrita. O link abre uma página com {nome ? `a marca da ${nome}` : 'a sua marca'}: o número para quem emite a nota e o crédito para quem compra.</p>
+              <p className="abre">Toque em Enviar, escolha o contato e a mensagem já vai escrita. O link abre uma página com {nome ? `a marca ${artigo(nome, 'da', 'do')} ${nome}` : 'a sua marca'}: o número para quem emite a nota e o crédito para quem compra.</p>
               <div className="acoes">
                 <a className="bt" href={linkDe(destaque)} target="_blank" rel="noreferrer">Abrir a página do cliente</a>
               </div>

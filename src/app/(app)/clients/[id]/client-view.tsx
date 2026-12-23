@@ -10,6 +10,7 @@ import { SEMAPHORE, SemaphoreBadge, SeverityBadge } from '@/components/ui/badges
 import { Button, buttonClass } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import { useToast } from '@/components/ui/toast';
+import { artigo } from '@/lib/artigo';
 import { formatBRL, formatCnpj, formatDateTime, formatNcm, REGIME_LABEL } from '@/lib/format';
 import type { ProductFinding } from '@/lib/fiscal/output/outputs';
 import type { ClientRow, Office } from '@/lib/session';
@@ -354,7 +355,7 @@ export function ClientView(props: {
                   <h3 className="text-sm font-semibold text-slate-900">Argumento para Venda de Consultoria</h3>
                   <ul className="mt-4 space-y-3 text-sm text-slate-600">
                     {[
-                      <>Use o PDF com a marca da <strong>{office.name}</strong> para agendar uma reunião estratégica de 20 minutos.</>,
+                      <>Use o PDF com a marca {artigo(office.name, 'da', 'do')} <strong>{office.name}</strong> para agendar uma reunião estratégica de 20 minutos.</>,
                       <>Mostre quanto do faturamento depende de compradores PJ que, a partir de março de 2027, vão comparar o crédito de IBS/CBS de cada fornecedor.</>,
                       <>Simule os dois cenários (Simples padrão × recolhimento por fora) e leve a recomendação antes da próxima janela: {proximaJanela().texto}.</>,
                     ].map((t, i) => (

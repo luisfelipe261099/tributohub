@@ -43,7 +43,7 @@ export default async function PortalPage({ params }: { params: Promise<{ token: 
   if (!data) notFound();
   const { office, client, settings, items, history = [], fixed_count = 0 } = data as PortalData;
   const sem = SEMAPHORE[client.semaphore_status];
-  const wa = whatsappLink(office.whatsapp, `Olá! Sou da ${client.company_name} e vi o portal de adequação à Reforma Tributária.`);
+  const wa = whatsappLink(office.whatsapp, `Olá! Sou da empresa ${client.company_name} e vi o portal de adequação à Reforma Tributária.`);
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] pb-16 text-slate-900">

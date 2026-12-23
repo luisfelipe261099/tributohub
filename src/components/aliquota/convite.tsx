@@ -15,7 +15,7 @@ export function Convite({ origem }: { origem: string }) {
   const ok = limpo.length >= 2;
   const caminho = caminhoDoEscritorio(ok ? limpo : 'Seu Escritório', cor);
   const link = `${origem}${caminho}`;
-  const mensagem = `Oi${pessoa.trim() ? `, ${pessoa.trim()}` : ''}! Tudo bem?\n\nA partir de 1º de março, a nota de cada cliente do Simples precisa mostrar a alíquota de CBS e IBS do mês. Montei uma página com a marca de vocês que calcula a de todos os clientes a partir dos extratos do PGDAS e já deixa a mensagem pronta para mandar.\n\nÉ grátis e não precisa de cadastro. Dá uma olhada e me diz se ajuda:\n${link}`;
+  const mensagem = `Oi${pessoa.trim() ? `, ${pessoa.trim()}` : ''}! Tudo bem?\n\nA partir de 1º de março, a nota de produto de cada cliente do Simples passa a mostrar a alíquota de CBS e IBS do mês. Montei uma página com a marca de vocês que calcula a de todos os clientes a partir dos extratos do PGDAS e já deixa a mensagem pronta para mandar.\n\nÉ grátis e não precisa de cadastro. Dá uma olhada e me diz se ajuda:\n${link}`;
 
   async function copiar(texto: string, qual: string) {
     try {

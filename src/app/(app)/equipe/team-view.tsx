@@ -3,6 +3,7 @@ import { Copy, Mail, MessageCircle, Send, Trash2, UserMinus, Users } from 'lucid
 import { useState, useTransition } from 'react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
+import { artigo } from '@/lib/artigo';
 import { createInvite, removeMember, revokeInvite } from './actions';
 
 const ROLE = { owner: 'Dono', admin: 'Administrador', member: 'Membro' } as const;
@@ -19,7 +20,7 @@ export function TeamView(props: {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<'member' | 'admin'>('member');
   const [lastLink, setLastLink] = useState<string | null>(null);
-  const msg = (link: string) => `Oi! Te convidei para a equipe do ${props.officeName} no TributoHub. Crie sua senha por aqui: ${link}`;
+  const msg = (link: string) => `Oi! Te convidei para a equipe ${artigo(props.officeName, 'da', 'do')} ${props.officeName} no TributoHub. Crie sua senha por aqui: ${link}`;
   const copy = async (t: string) => {
     try {
       await navigator.clipboard.writeText(t);

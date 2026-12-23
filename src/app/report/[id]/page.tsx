@@ -2,6 +2,7 @@ import { proximaJanela } from '@/lib/fiscal/simples';
 import { notFound } from 'next/navigation';
 import { OfficeMark } from '@/components/office-mark';
 import { SEMAPHORE } from '@/components/ui/badges';
+import { artigo } from '@/lib/artigo';
 import { formatBRL, formatCnpj, formatNcm, REGIME_LABEL } from '@/lib/format';
 import { appName, getContext, type ClientRow } from '@/lib/session';
 import { PrintButton } from './print-button';
@@ -105,7 +106,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
 
         <footer className="space-y-2 border-t border-slate-100 pt-4 text-xs leading-relaxed text-slate-500">
           <p>
-            Diagnóstico preparado pela equipe da <strong>{office.name}</strong>
+            Diagnóstico preparado pela equipe {artigo(office.name, 'da', 'do')} <strong>{office.name}</strong>
             {office.whatsapp ? ` (${office.whatsapp})` : ''} com base nos XMLs de notas fiscais enviados. Não substitui a análise individual do contador responsável.
           </p>
           <p className="text-[10px] text-slate-400">Tecnologia por {appName()}</p>

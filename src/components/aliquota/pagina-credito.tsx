@@ -5,6 +5,7 @@ import { pct, reais } from '@/lib/aliquota/carteira';
 import type { PaginaCredito as Dados } from '@/lib/aliquota/codigo';
 import { ATIVIDADES } from '@/lib/aliquota/extrato';
 import { rotuloCurto } from '@/lib/aliquota/mensagem';
+import { artigo } from '@/lib/artigo';
 import { formatCnpj, whatsappLink } from '@/lib/format';
 import { estiloMarca, Numero, Topo } from './marca';
 
@@ -106,7 +107,7 @@ export function PaginaCredito({ dados, link, via }: { dados: Dados; link: string
         )}
 
         <p className="miudo" style={{ marginTop: '1.5rem' }}>
-          {escritorio ? `Página feita pela ${escritorio} com TributoHub.` : 'Página feita com TributoHub.'} O valor que vale é o da nota e o do PGDAS-D.
+          {escritorio ? `Página feita ${artigo(escritorio, 'pela', 'pelo')} ${escritorio} com TributoHub.` : 'Página feita com TributoHub.'} O valor que vale é o da nota e o do PGDAS-D.
         </p>
       </main>
       <section className="faixa">

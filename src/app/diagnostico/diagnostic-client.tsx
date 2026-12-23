@@ -119,7 +119,7 @@ export function DiagnosticClient({ welcome }: { welcome?: { nome: string; escrit
           >
             {busy ? <Loader2 className="h-10 w-10 animate-spin text-indigo-500" /> : <UploadCloud className="h-10 w-10 text-indigo-500" />}
             <p className="mt-3 font-semibold text-slate-900">{busy ? 'Analisando as notas…' : 'Arraste o .zip com os XMLs aqui'}</p>
-            <p className="mt-1 text-sm text-slate-500">ou clique para escolher · NF-e, NFC-e e NFS-e · até 4 MB</p>
+            <p className="mt-1 text-sm text-slate-500">ou clique para escolher · NF-e, NFC-e e <span className="whitespace-nowrap">NFS-e</span> · até 4 MB</p>
             <input
               ref={inputRef}
               type="file"

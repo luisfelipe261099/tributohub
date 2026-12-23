@@ -18,7 +18,7 @@ import { calcular, clienteDaLista, clienteDoExtrato } from '../src/lib/aliquota/
 import { codificar, decodificar } from '../src/lib/aliquota/codigo';
 import { lerExtrato } from '../src/lib/aliquota/extrato';
 import { lerLista } from '../src/lib/aliquota/lista';
-import { paginaDoResultado } from '../src/lib/aliquota/mensagem';
+import { mensagemDoCliente, paginaDoResultado } from '../src/lib/aliquota/mensagem';
 
 const rules: TaxRule[] = [
   ['', '000001', 'NCM'], ['19059090', '200003', 'NCM'], ['09012', '200003', 'NCM'], ['0401', '200003', 'NCM'],
@@ -295,6 +295,18 @@ t('link do cliente: ida e volta, e código adulterado não abre', () => {
   const p = paginaDoResultado(r, '2027-03', { nome: 'São José Contábil', cor: '#0F766E', zap: '41999998888' });
   assert.deepEqual(decodificar(codificar(p)), p);
   assert.equal(decodificar('A'.repeat(40)), null);
+});
+
+t('mensagem usa "do" ou "da" conforme o nome do escritório', () => {
+  const r = calcular(clienteDaLista(lerLista('Alfaiataria Lima; comércio; 860.000,00').linhas[0]!), '2027-03');
+  const oi = (nome: string) => mensagemDoCliente(r, '2027-03', nome, 'https://exemplo.com').split('\n')[0];
+  assert.equal(oi('Escritório da Ana'), 'Olá! Aqui é do Escritório da Ana.');
+  assert.equal(oi('Contabilidade do Paulo'), 'Olá! Aqui é da Contabilidade do Paulo.');
+  assert.equal(oi('Hubert Contadores'), 'Olá! Aqui é da Hubert Contadores.');
+  assert.equal(oi(''), 'Olá!');
+  const zap = (officeName: string) => buildWhatsappMessage({ officeName, companyName: 'X', findings: [], portalUrl: 'u' });
+  assert.match(zap('Escritório Lima'), /Aqui é do \*Escritório Lima\*/);
+  assert.match(zap('Esk Contábil'), /Aqui é da \*Esk Contábil\*/);
 });
 
 console.log(`\n${passed} testes passaram.`);

@@ -1,3 +1,4 @@
+import { artigo } from '@/lib/artigo';
 import { formatBRL, formatCnpj } from '@/lib/format';
 
 export interface ProductFinding {
@@ -65,7 +66,7 @@ export function buildWhatsappMessage(opts: {
   const crit = pending.filter((f) => f.severity === 'critico').length;
   if (pending.length === 0) {
     return [
-      `Olá! Tudo bem? Aqui é da *${opts.officeName}*.`,
+      `Olá! Tudo bem? Aqui é ${artigo(opts.officeName, 'da', 'do')} *${opts.officeName}*.`,
       '',
       `Analisamos as notas fiscais da *${opts.companyName}* e está tudo certo para a Reforma Tributária. 🎉`,
       '',
@@ -76,7 +77,7 @@ export function buildWhatsappMessage(opts: {
   const top = pending.slice(0, 5).map((f) => `• ${f.simple_message ?? f.description}`);
   const more = pending.length > 5 ? [`• …e mais ${pending.length - 5} item(ns) na planilha.`] : [];
   return [
-    `Olá! Tudo bem? Aqui é da *${opts.officeName}*.`,
+    `Olá! Tudo bem? Aqui é ${artigo(opts.officeName, 'da', 'do')} *${opts.officeName}*.`,
     '',
     `Fizemos uma revisão nas notas fiscais da *${opts.companyName}* para a Reforma Tributária e encontramos *${pending.length} ajuste(s)* no cadastro de produtos${crit ? ` (${crit} urgente${crit > 1 ? 's' : ''})` : ''}:`,
     '',

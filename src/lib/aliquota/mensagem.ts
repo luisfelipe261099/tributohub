@@ -1,3 +1,4 @@
+import { artigo } from '@/lib/artigo';
 import { mesExtenso, nomeMes, type Mes } from './calculo';
 import { pct, type Resultado } from './carteira';
 import type { PaginaCredito } from './codigo';
@@ -21,7 +22,7 @@ export function paginaDoResultado(r: Resultado, mes: Mes, e: { nome: string; cor
 
 /** Texto que o contador manda para o cliente. */
 export function mensagemDoCliente(r: Resultado, mes: Mes, escritorio: string, link: string): string {
-  const oi = escritorio ? `Olá! Aqui é da ${escritorio}.` : 'Olá!';
+  const oi = escritorio ? `Olá! Aqui é ${artigo(escritorio, 'da', 'do')} ${escritorio}.` : 'Olá!';
   if (r.cliente.porFora)
     return `${oi}\n\nComo vocês recolhem CBS e IBS por fora do Simples, quem compra de vocês aproveita o crédito cheio: 10,5% em 2027 e 2028 nos itens sem redução.\n\nMontamos uma página para vocês mostrarem isso aos compradores:\n${link}`;
   const n = (v: number | null) => (v === null ? 'fora do DAS' : `${pct(v)}%`);

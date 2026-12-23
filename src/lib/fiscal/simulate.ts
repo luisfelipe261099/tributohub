@@ -3,12 +3,15 @@
  *
  * É uma ESTIMATIVA: todas as premissas ficam visíveis e editáveis na tela.
  * Referências usadas nos valores padrão:
+ *  - Início da cobrança: 1º/3/2027 (acordo homologado no STF em 21/12/2026). Janeiro e fevereiro seguem com PIS/Cofins.
  *  - CBS 2027: alíquota de referência 10,5% (Resolução do Senado nº 61/2026), menos 0,1 p.p. em 2027–2028.
  *  - IBS 2027–2028: 0,1%. IBS cheio estimado em 18,7% (Resolução CGIBS nº 14/2026, fins metodológicos).
  *  - Transição: PIS/Cofins acabam em 2027; ICMS/ISS caem para 90/80/70/60% em 2029–2032 e acabam em 2033;
  *    IBS sobe na mesma proporção (10/20/30/40% e 100% em 2033).
+ *  - Simples por fora: só sai do DAS a parcela de CBS/IBS do ano. O ICMS/ISS continua no DAS até virar IBS.
  *  - Reduções: 60% (Anexos da LC 214/2025), 30% (profissões regulamentadas), alíquota zero (cesta básica).
  */
+import { aliquotaSimples, ANEXO_KEYS, parcelaIbsCbs, type Anexo, type DasSimples } from './simples';
 import type { TaxRegime } from './types';
 
 export const SIM_YEARS = [2026, 2027, 2028, 2029, 2030, 2031, 2032, 2033] as const;
@@ -33,10 +36,10 @@ export interface SimPremises {
   pisCofinsRate: number;
   /** Regime normal: carga atual de ICMS/ISS sobre o faturamento (0–1), já líquida de créditos */
   icmsIssRate: number;
-  /** Simples: alíquota efetiva do DAS (0–1) */
-  dasRate: number;
-  /** Simples: parte do DAS que corresponde a tributos sobre consumo (PIS/Cofins/ICMS/ISS → IBS/CBS) (0–1) */
-  dasConsumptionShare: number;
+  /** Simples: anexo da atividade principal */
+  anexo: Anexo;
+  /** Simples: alíquota efetiva do DAS informada à mão (0–1). null = calculada pela tabela do anexo */
+  dasManual: number | null;
   /** Alíquota cheia de referência da CBS (0–1) */
   cbsRate: number;
   /** Alíquota cheia estimada do IBS (0–1) */
@@ -59,8 +62,12 @@ export interface YearRow {
 export interface SimplesScenario {
   label: string;
   rows: YearRow[];
-  /** Crédito de IBS/CBS que os clientes PJ recebem por ano (2033) */
-  creditToBuyers2033: number;
+  /** Crédito de IBS/CBS que os clientes PJ recebem por ano, na mesma ordem de SIM_YEARS */
+  credits: number[];
+  /** O mesmo crédito num ano cheio com as regras de 2027 e 2028 (é o que vale para a próxima escolha) */
+  creditNow: number;
+  /** ... e com a reforma completa, em 2033 */
+  credit2033: number;
 }
 
 export interface SimResult {
@@ -68,19 +75,25 @@ export interface SimResult {
   /** Regime normal (Presumido/Real): uma linha por ano */
   rows: YearRow[];
   /** Simples: dois cenários comparados */
-  simples?: { inside: SimplesScenario; outside: SimplesScenario; recommendation: string };
+  simples?: { das: DasSimples; inside: SimplesScenario; outside: SimplesScenario; recommendation: string; aboveSublimit: boolean };
   baseline: number;
-  total2033: number;
-  delta2033: number;
+  /** Linha usada como destaque: 2033 no regime normal; 2028 no Simples (ano cheio das regras de 2027–2028) */
+  focus: YearRow;
   /** Alíquota efetiva média ponderada pelo mix (0–1), com as alíquotas cheias */
   effectiveRate: number;
   headline: string;
 }
 
+/** Parte do ano já com CBS/IBS: em 2027 a cobrança começa em 1º de março. */
+export function newTaxWeight(year: number): number {
+  if (year < 2027) return 0;
+  return year === 2027 ? 10 / 12 : 1;
+}
+
 /** Fatores da transição para cada ano. */
 export function transition(year: number) {
   return {
-    pisCofins: year <= 2026 ? 1 : 0,
+    pisCofins: 1 - newTaxWeight(year),
     icmsIss: year <= 2028 ? 1 : year >= 2033 ? 0 : 1 - (year - 2028) * 0.1,
     cbsMinus: year === 2027 || year === 2028 ? 0.001 : 0,
     /** fração do IBS cheio cobrada no ano */
@@ -117,8 +130,9 @@ function regularYear(p: SimPremises, year: number, baseline: number): YearRow {
   const debitIbs = rev * f * ibs;
   const creditCbs = rev * p.purchasesShare * cbs;
   const creditIbs = rev * p.purchasesShare * ibs;
-  const cbsNet = Math.max(0, debitCbs - creditCbs);
-  const ibsNet = Math.max(0, debitIbs - creditIbs);
+  const w = newTaxWeight(year);
+  const cbsNet = Math.max(0, debitCbs - creditCbs) * w;
+  const ibsNet = Math.max(0, debitIbs - creditIbs) * w;
   const total = oldTaxes + cbsNet + ibsNet;
   return { year, oldTaxes: r2(oldTaxes), newTaxes: r2(cbsNet + ibsNet), total: r2(total), delta: r2(total - baseline), cbs: r2(cbsNet), ibs: r2(ibsNet) };
 }
@@ -141,57 +155,79 @@ export function simulate(regime: TaxRegime, p: SimPremises): SimResult {
         : last.delta > 0
           ? `Pode pagar cerca de ${brl(last.delta)} a mais por ano em 2033 (+${pct.toFixed(1)}%).`
           : `Pode pagar cerca de ${brl(-last.delta)} a menos por ano em 2033 (${pct.toFixed(1)}%).`;
-    return { regime, rows, baseline: r2(baseline), total2033: last.total, delta2033: last.delta, effectiveRate, headline };
+    return { regime, rows, baseline: r2(baseline), focus: last, effectiveRate, headline };
   }
 
   // Simples Nacional: o DAS continua; a pergunta é se vale recolher IBS/CBS por fora.
-  const das = p.annualRevenue * p.dasRate;
-  const dasConsumption = das * p.dasConsumptionShare;
-  const baseline = das;
-  const b2bRev = p.annualRevenue * p.b2bShare;
+  const das = dasOf(p);
+  const rev = p.annualRevenue;
+  const dasValue = rev * das.efetiva;
+  const b2bRev = rev * p.b2bShare;
+  const isMei = regime === 'mei';
 
-  const insideRows = SIM_YEARS.map((year) => ({ year, oldTaxes: r2(das), newTaxes: 0, total: r2(das), delta: 0, cbs: 0, ibs: 0 }));
-  // Dentro do Simples o comprador PJ só aproveita como crédito o IBS/CBS embutido no DAS
-  const insideCredit = b2bRev * (p.dasRate * p.dasConsumptionShare);
+  const insideRows = SIM_YEARS.map((year): YearRow => ({ year, oldTaxes: r2(dasValue), newTaxes: 0, total: r2(dasValue), delta: 0, cbs: 0, ibs: 0 }));
+  // Ficando no DAS, o comprador PJ só aproveita o IBS/CBS embutido na guia. MEI não gera crédito.
+  const insideCredit = (year: number) => (isMei ? 0 : b2bRev * das.efetiva * parcelaIbsCbs(das, year));
 
   const outsideRows = SIM_YEARS.map((year): YearRow => {
-    if (year < 2027) return { year, oldTaxes: r2(das), newTaxes: 0, total: r2(das), delta: 0, cbs: 0, ibs: 0 };
+    const w = newTaxWeight(year);
     const { cbs, ibs } = ratesForYear(p, year);
-    const rev = p.annualRevenue;
-    const cbsNet = Math.max(0, rev * f * cbs - rev * p.purchasesShare * cbs);
-    const ibsNet = Math.max(0, rev * f * ibs - rev * p.purchasesShare * ibs);
-    const oldTaxes = das - dasConsumption; // DAS sem a parcela de consumo
+    const cbsNet = Math.max(0, rev * f * cbs - rev * p.purchasesShare * cbs) * w;
+    const ibsNet = Math.max(0, rev * f * ibs - rev * p.purchasesShare * ibs) * w;
+    const oldTaxes = dasValue * (1 - parcelaIbsCbs(das, year) * w); // só a parcela de CBS/IBS do ano sai do DAS
     const total = oldTaxes + cbsNet + ibsNet;
-    return { year, oldTaxes: r2(oldTaxes), newTaxes: r2(cbsNet + ibsNet), total: r2(total), delta: r2(total - baseline), cbs: r2(cbsNet), ibs: r2(ibsNet) };
+    return { year, oldTaxes: r2(oldTaxes), newTaxes: r2(cbsNet + ibsNet), total: r2(total), delta: r2(total - dasValue), cbs: r2(cbsNet), ibs: r2(ibsNet) };
   });
-  const outsideCredit = b2bRev * f * (p.cbsRate + p.ibsRate);
-  const out2033 = outsideRows[outsideRows.length - 1]!;
+  const outsideCredit = (year: number) => {
+    const { cbs, ibs } = ratesForYear(p, year);
+    return b2bRev * f * (cbs + ibs);
+  };
+  const scenario = (label: string, rows: YearRow[], credit: (y: number) => number): SimplesScenario => ({
+    label,
+    rows,
+    credits: SIM_YEARS.map((y) => r2(credit(y) * newTaxWeight(y))),
+    creditNow: r2(credit(2028)),
+    credit2033: r2(credit(2033)),
+  });
 
-  const extraCost = out2033.total - das;
-  const creditGain = outsideCredit - insideCredit;
+  // A escolha vale por semestre: a recomendação olha as regras de 2027–2028, não as de 2033.
+  const focus = outsideRows.find((r) => r.year === 2028)!;
+  const extraCost = focus.delta;
+  const creditGain = outsideCredit(2028) - insideCredit(2028);
   let recommendation: string;
-  if (p.b2bShare < 0.2) {
-    recommendation = 'Vende pouco para empresas: ficar 100% no Simples tende a ser melhor. O crédito extra não compensa o custo.';
+  if (isMei) {
+    recommendation = 'MEI não gera crédito de IBS/CBS para quem compra. Se vende para empresas, compare com virar ME no Simples.';
+  } else if (p.b2bShare < 0.2) {
+    recommendation = 'Vende pouco para empresas: ficar 100% no Simples tende a ser melhor em 2027 e 2028. O crédito extra não compensa o custo.';
+  } else if (extraCost <= 0) {
+    recommendation = `Recolher IBS/CBS por fora pode custar ${brl(-extraCost)} a menos por ano em 2027 e 2028, e ainda dá ${brl(creditGain)} a mais de crédito aos clientes PJ.`;
   } else if (creditGain > extraCost) {
-    recommendation = `Vale estudar recolher IBS/CBS por fora: os clientes PJ ganham ${brl(creditGain)} a mais de crédito por ano, contra ${brl(Math.max(0, extraCost))} de custo extra. Isso vira argumento de preço.`;
+    recommendation = `Vale estudar recolher IBS/CBS por fora: em 2027 e 2028 os clientes PJ ganham ${brl(creditGain)} a mais de crédito por ano, contra ${brl(extraCost)} de custo extra. Isso vira argumento de preço.`;
   } else {
-    recommendation = `Ficar no Simples parece melhor: recolher por fora custaria ${brl(extraCost)} a mais por ano e daria ${brl(creditGain)} de crédito extra aos clientes PJ.`;
+    recommendation = `Ficar no Simples parece melhor em 2027 e 2028: recolher por fora custaria ${brl(extraCost)} a mais por ano e daria ${brl(creditGain)} de crédito extra aos clientes PJ.`;
   }
 
   return {
     regime,
     rows: insideRows,
     simples: {
-      inside: { label: 'Ficar 100% no Simples', rows: insideRows, creditToBuyers2033: r2(insideCredit) },
-      outside: { label: 'IBS/CBS por fora do Simples', rows: outsideRows, creditToBuyers2033: r2(outsideCredit) },
+      das,
+      inside: scenario('Ficar 100% no Simples', insideRows, insideCredit),
+      outside: scenario('IBS/CBS por fora do Simples', outsideRows, outsideCredit),
       recommendation,
+      aboveSublimit: rev > 3_600_000,
     },
-    baseline: r2(baseline),
-    total2033: out2033.total,
-    delta2033: out2033.delta,
+    baseline: r2(dasValue),
+    focus,
     effectiveRate,
     headline: recommendation,
   };
+}
+
+/** DAS efetivo: tabela do anexo pela receita de 12 meses, ou o valor informado pelo escritório. */
+export function dasOf(p: Pick<SimPremises, 'anexo' | 'annualRevenue' | 'dasManual'>): DasSimples {
+  const t = aliquotaSimples(p.anexo, p.annualRevenue);
+  return p.dasManual === null ? t : { ...t, efetiva: p.dasManual };
 }
 
 /** Premissas padrão por regime (o escritório ajusta com os números reais). */
@@ -202,8 +238,8 @@ export function defaultPremises(regime: TaxRegime): SimPremises {
     mix: { integral: 1, reducao_60: 0, reducao_30: 0, zero: 0 },
     cbsRate: 0.105,
     ibsRate: 0.187,
-    dasRate: 0.08,
-    dasConsumptionShare: 0.5,
+    anexo: 'I' as Anexo,
+    dasManual: null,
   };
   if (regime === 'lucro_real') return { ...base, purchasesShare: 0.45, pisCofinsRate: 0.045, icmsIssRate: 0.07 };
   if (regime === 'lucro_presumido') return { ...base, purchasesShare: 0.4, pisCofinsRate: 0.0365, icmsIssRate: 0.07 };
@@ -230,8 +266,8 @@ export function mergePremises(regime: TaxRegime, derived: Partial<SimPremises>, 
     purchasesShare: n('purchasesShare', 0, 1),
     pisCofinsRate: n('pisCofinsRate', 0, 0.5),
     icmsIssRate: n('icmsIssRate', 0, 0.5),
-    dasRate: n('dasRate', 0, 0.5),
-    dasConsumptionShare: n('dasConsumptionShare', 0, 1),
+    anexo: ANEXO_KEYS.includes(s.anexo as Anexo) ? (s.anexo as Anexo) : d.anexo,
+    dasManual: typeof s.dasManual === 'number' && s.dasManual > 0 && s.dasManual <= 0.5 ? s.dasManual : null,
     cbsRate: n('cbsRate', 0, 0.5),
     ibsRate: n('ibsRate', 0, 0.5),
   };
@@ -278,10 +314,17 @@ export function supplierRegime(crt: string | null): SupplierRow['regime'] {
   return 'desconhecido';
 }
 
-/** Valores já anualizados pelo fator informado. Crédito estimado com as alíquotas cheias (2033). */
-export function analyzeSuppliers(list: SupplierInput[], p: Pick<SimPremises, 'cbsRate' | 'ibsRate' | 'dasRate' | 'dasConsumptionShare'>, factor = 1) {
-  const full = p.cbsRate + p.ibsRate;
-  const simplesCredit = p.dasRate * p.dasConsumptionShare;
+/** Crédito típico de quem compra do Simples: comércio com R$ 1 milhão de receita em 12 meses (~1,3% em 2027–2028). */
+export function typicalSimplesCredit(year = 2028): number {
+  const d = aliquotaSimples('I', 1_000_000);
+  return d.efetiva * parcelaIbsCbs(d, year);
+}
+
+/** Valores já anualizados pelo fator informado. Por padrão usa um ano cheio com as regras de 2027 e 2028. */
+export function analyzeSuppliers(list: SupplierInput[], p: Pick<SimPremises, 'cbsRate' | 'ibsRate'>, factor = 1, year = 2028) {
+  const rates = ratesForYear(p, year);
+  const full = rates.cbs + rates.ibs;
+  const simplesCredit = typicalSimplesCredit(year);
   const rows: SupplierRow[] = list.map((s) => {
     const regime = supplierRegime(s.crt);
     const purchases = s.purchases * factor;

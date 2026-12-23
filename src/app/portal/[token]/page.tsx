@@ -86,7 +86,7 @@ export default async function PortalPage({ params }: { params: Promise<{ token: 
             <div>
               <h2 className={`text-base font-semibold ${sem.text}`}>
                 {client.semaphore_status === 'vermelho'
-                  ? `Atenção: ${client.open_issues} produto(s) para ajustar antes de 2027`
+                  ? `Atenção: ${client.open_issues} produto(s) para ajustar antes de março de 2027`
                   : client.semaphore_status === 'amarelo'
                     ? 'Quase lá: poucos itens para revisar'
                     : client.semaphore_status === 'verde'
@@ -96,7 +96,7 @@ export default async function PortalPage({ params }: { params: Promise<{ token: 
               <p className="mt-1 text-sm leading-relaxed text-slate-700">
                 {client.semaphore_status === 'sem_dados'
                   ? 'Seu escritório ainda está analisando as notas fiscais. Volte em breve.'
-                  : 'Nossa equipe analisou suas últimas notas fiscais. Separamos abaixo, sem termos complicados, o que precisa ser ajustado no seu sistema de vendas antes da virada do ano.'}
+                  : 'Nossa equipe analisou suas últimas notas fiscais. Separamos abaixo, sem termos complicados, o que precisa ser ajustado no seu sistema de vendas antes de 1º de março de 2027, quando começa a cobrança dos novos impostos.'}
               </p>
             </div>
           </div>

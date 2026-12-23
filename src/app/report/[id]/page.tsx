@@ -1,3 +1,4 @@
+import { proximaJanela } from '@/lib/fiscal/simples';
 import { notFound } from 'next/navigation';
 import { OfficeMark } from '@/components/office-mark';
 import { SEMAPHORE } from '@/components/ui/badges';
@@ -59,7 +60,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
             <p className="mt-1 text-sm text-slate-900">
               <strong>{Math.round(pct)}% das vendas</strong> analisadas são para outras empresas (PJ).
               {pct > threshold
-                ? ' A partir de 2027, esses compradores vão comparar quanto crédito de IBS/CBS cada fornecedor transfere. Recomendamos simular o recolhimento de IBS/CBS por fora do Simples (Simples Híbrido) antes da próxima janela de opção.'
+                ? ` A partir de março de 2027, esses compradores vão comparar quanto crédito de IBS/CBS cada fornecedor transfere. Recomendamos simular o recolhimento de IBS/CBS por fora do Simples (Simples Híbrido) antes da próxima janela de escolha: ${proximaJanela().texto}.`
                 : ' A concentração em PJ está abaixo do nível que justifica rever o regime agora.'}
             </p>
           </section>

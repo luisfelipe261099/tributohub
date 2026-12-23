@@ -32,7 +32,12 @@ export async function loadSimulation(
   supabase: SupabaseClient,
   client: { id: string; tax_regime: TaxRegime; sim_settings?: unknown },
 ): Promise<SimulationData> {
-  const { data } = await supabase.rpc('client_sim_base', { p_client_id: client.id });
+  const sales = () => supabase.from('audit_items').select('id', { count: 'exact', head: true }).eq('client_id', client.id).eq('direction', 'saida');
+  const [{ data }, { count: services }, { count: goods }] = await Promise.all([
+    supabase.rpc('client_sim_base', { p_client_id: client.id }),
+    sales().eq('doc_type', 'NFSE'),
+    sales().neq('doc_type', 'NFSE'),
+  ]);
   const base = (data ?? {}) as Partial<SimBase>;
   const revenue = Number(base.revenue ?? 0);
   const factor = annualizeFactor(base.min_date ?? null, base.max_date ?? null);
@@ -41,7 +46,8 @@ export async function loadSimulation(
   for (const [k, v] of Object.entries(base.mix ?? {})) mix[mixKey(k)] += Number(v) || 0;
   const mixSum = mix.integral + mix.reducao_60 + mix.reducao_30 + mix.zero;
 
-  const derived: Partial<SimPremises> = {};
+  // Só NFS-e nas vendas → serviços (Anexo III); senão comércio (Anexo I). O escritório ajusta na tela.
+  const derived: Partial<SimPremises> = { anexo: (services ?? 0) > (goods ?? 0) ? 'III' : 'I' };
   if (revenue > 0) {
     derived.annualRevenue = Math.round(revenue * factor);
     derived.b2bShare = Math.round((Number(base.revenue_b2b ?? 0) / revenue) * 1000) / 1000;

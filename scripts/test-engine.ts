@@ -9,7 +9,8 @@ import { summarize } from '../src/lib/fiscal/audit/score';
 import { buildDeParaCsv, buildWhatsappMessage } from '../src/lib/fiscal/output/outputs';
 import { isValidCnpj } from '../src/lib/format';
 import type { AuditCheck, TaxRule } from '../src/lib/fiscal/types';
-import { simulate, defaultPremises, mergePremises, analyzeSuppliers, annualizeFactor, ratesForYear } from '../src/lib/fiscal/simulate';
+import { simulate, defaultPremises, mergePremises, analyzeSuppliers, annualizeFactor, ratesForYear, typicalSimplesCredit } from '../src/lib/fiscal/simulate';
+import { aliquotaSimples, parcelaIbsCbs, proximaJanela, type Anexo } from '../src/lib/fiscal/simples';
 import { revalidate, summarizeChanges, type StoredItem } from '../src/lib/fiscal/audit/reaudit';
 import { buildSupplierFiles } from '../src/lib/demo';
 
@@ -128,12 +129,15 @@ t('transição: alíquotas por ano', () => {
   assert.ok(Math.abs(ratesForYear(p, 2033).ibs - 0.187) < 1e-9);
 });
 
-t('simulador regime normal: 2026 = base, PIS/Cofins somem em 2027, ICMS some em 2033', () => {
+t('simulador regime normal: 2026 = base, CBS só a partir de março de 2027, ICMS some em 2033', () => {
   const p = { ...defaultPremises('lucro_presumido'), annualRevenue: 1_000_000 };
   const r = simulate('lucro_presumido', p);
   assert.equal(r.rows.length, 8);
   assert.equal(r.rows[0]!.delta, 0);
-  assert.equal(r.rows[1]!.oldTaxes, 70000); // só ICMS
+  assert.equal(r.rows[1]!.oldTaxes, 76083.33); // 2027: ICMS o ano todo + PIS/Cofins em jan e fev
+  assert.equal(r.rows[1]!.newTaxes, 52500); // 10 de 12 meses de (1 - 0,4) * 10,5%
+  assert.equal(r.rows[2]!.oldTaxes, 70000); // 2028: só ICMS
+  assert.equal(r.focus.year, 2033);
   assert.equal(r.rows[7]!.oldTaxes, 0);
   // 2033: (1 - 0,4) * 29,2% * 1 mi = 175.200
   assert.equal(r.rows[7]!.newTaxes, 175200);
@@ -142,19 +146,75 @@ t('simulador regime normal: 2026 = base, PIS/Cofins somem em 2027, ICMS some em 
   assert.equal(z.rows[7]!.newTaxes, 0);
 });
 
-t('simulador Simples: compara ficar dentro x recolher por fora', () => {
+t('Simples: crédito na nota bate com a tabela publicada (5 anexos x 5 faixas)', () => {
+  // Fonte independente: paggo.com.br/blog/credito-ibs-cbs-simples-nacional (% da venda no teto de cada faixa, 2027)
+  const publicado: Record<Anexo, number[]> = {
+    I: [0.62, 0.88, 1.17, 1.46, 1.84],
+    II: [0.63, 0.86, 1.13, 1.39, 1.73],
+    III: [0.94, 1.47, 1.83, 2.33, 2.93],
+    IV: [0.97, 1.69, 2.03, 2.71, 4.36],
+    V: [2.66, 2.87, 3.29, 3.74, 3.65],
+  };
+  const teto = [180e3, 360e3, 720e3, 1.8e6, 3.6e6];
+  for (const [anexo, linha] of Object.entries(publicado) as [Anexo, number[]][]) {
+    linha.forEach((esperado, i) => {
+      const d = aliquotaSimples(anexo, teto[i]!);
+      assert.equal(d.faixa, i + 1);
+      const calc = d.efetiva * parcelaIbsCbs(d, 2027) * 100;
+      assert.ok(Math.abs(calc - esperado) <= 0.0051, `Anexo ${anexo} ${i + 1}ª faixa: ${calc.toFixed(4)} x ${esperado}`);
+    });
+  }
+});
+
+t('Simples: ICMS vira IBS aos poucos dentro do DAS (Res. CGSN 196)', () => {
+  const d = aliquotaSimples('I', 180_000);
+  const pct = (y: number) => Math.round(parcelaIbsCbs(d, y) * 10000) / 100;
+  assert.deepEqual([2026, 2027, 2028, 2029, 2030, 2031, 2032, 2033].map(pct), [0, 15.5, 15.5, 18.9, 22.3, 25.7, 29.1, 49.5]);
+  // Exemplo publicado: comércio, 4ª faixa, efetiva 8,45%, compra de R$ 100 mil
+  const e = aliquotaSimples('I', 1_000_000);
+  assert.equal(Math.round(e.efetiva * 1e4) / 1e4, 0.0845);
+  assert.ok(Math.abs(100_000 * e.efetiva * parcelaIbsCbs(e, 2027) - 1309.76) < 0.02);
+  assert.ok(Math.abs(100_000 * e.efetiva * parcelaIbsCbs(e, 2033) - 4140.5) < 0.02);
+});
+
+t('simulador Simples: por fora, só a parcela de CBS/IBS do ano sai do DAS', () => {
   const p = { ...defaultPremises('simples_nacional'), annualRevenue: 1_000_000, b2bShare: 0.6 };
   const r = simulate('simples_nacional', p);
   assert.ok(r.simples);
-  assert.equal(r.simples.inside.rows[7]!.total, 80000);
-  assert.ok(r.simples.outside.creditToBuyers2033 > r.simples.inside.creditToBuyers2033);
-  assert.ok(r.simples.recommendation.length > 20);
-  const low = simulate('simples_nacional', { ...p, b2bShare: 0.05 });
-  assert.match(low.simples!.recommendation, /Simples/);
+  assert.equal(r.baseline, 84500);
+  assert.ok(r.simples.inside.rows.every((x) => x.total === 84500));
+  const out = (y: number) => r.simples!.outside.rows.find((x) => x.year === y)!;
+  assert.equal(out(2026).total, 84500);
+  // 2028: 84.500 * (1 - 15,5%) + (1 - 0,4) * 10,5% * 1 mi
+  assert.equal(out(2028).oldTaxes, 71402.5);
+  assert.equal(out(2028).newTaxes, 63000);
+  assert.equal(r.focus.year, 2028);
+  assert.equal(r.focus.delta, 49902.5);
+  // 2027: 2 meses de DAS cheio + 10 meses por fora
+  assert.ok(Math.abs(out(2027).total - (84500 * (2 / 12) + 134402.5 * (10 / 12))) < 0.02);
+  // 2033: sai também o ICMS
+  assert.equal(out(2033).oldTaxes, 43095);
+  assert.equal(out(2033).newTaxes, 175200);
+  assert.equal(r.simples.outside.creditNow, 63000);
+  assert.equal(r.simples.inside.creditNow, 7858.5);
+  assert.match(r.headline, /Vale estudar/);
+  assert.match(simulate('simples_nacional', { ...p, b2bShare: 0.05 }).headline, /Vende pouco/);
+  // Alíquota informada pelo escritório tem prioridade; MEI não gera crédito
+  assert.equal(simulate('simples_nacional', { ...p, dasManual: 0.1 }).baseline, 100000);
+  assert.equal(simulate('mei', p).simples!.inside.creditNow, 0);
+});
+
+t('próxima janela de escolha do Simples', () => {
+  assert.match(proximaJanela(new Date('2026-12-23T12:00:00Z')).texto, /março de 2027, com efeito em julho de 2027/);
+  assert.match(proximaJanela(new Date('2027-03-31T12:00:00Z')).texto, /março de 2027/);
+  assert.match(proximaJanela(new Date('2027-04-01T12:00:00Z')).texto, /setembro de 2027, com efeito em janeiro de 2028/);
+  assert.match(proximaJanela(new Date('2027-10-01T12:00:00Z')).texto, /março de 2028/);
 });
 
 t('premissas salvas inválidas caem no padrão', () => {
-  const m = mergePremises('lucro_real', { annualRevenue: 500 }, { annualRevenue: -3, cbsRate: 0.2, mix: { zero: 7 } });
+  const m = mergePremises('lucro_real', { annualRevenue: 500 }, { annualRevenue: -3, cbsRate: 0.2, mix: { zero: 7 }, anexo: 'X', dasManual: 9, dasRate: 0.08 });
+  assert.equal(m.anexo, 'I');
+  assert.equal(m.dasManual, null);
   assert.equal(m.annualRevenue, 500);
   assert.equal(m.cbsRate, 0.2);
   assert.equal(m.mix.zero, 0);
@@ -171,7 +231,8 @@ t('fornecedores: crédito perdido com Simples e MEI', () => {
   ], p, 2);
   assert.equal(a.rows[0]!.regime, 'mei');
   assert.equal(a.rows.find((r) => r.regime === 'normal')!.lostCredit, 0);
-  assert.equal(a.rows.find((r) => r.regime === 'simples')!.lostCredit, Math.round(2000 * (0.292 - 0.04) * 100) / 100);
+  assert.equal(a.rows.find((r) => r.regime === 'simples')!.lostCredit, Math.round(2000 * (0.105 - typicalSimplesCredit()) * 100) / 100);
+  assert.ok(Math.abs(typicalSimplesCredit() - 0.0131) < 0.0001);
   assert.equal(a.totals.purchases, 6000);
 });
 

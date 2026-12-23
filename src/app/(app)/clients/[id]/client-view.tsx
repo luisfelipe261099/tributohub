@@ -16,6 +16,7 @@ import type { ClientRow, Office } from '@/lib/session';
 import { SimulationTab, type SimProps } from './simulation-tab';
 import { SuppliersTab } from './suppliers-tab';
 import { TasksTab, type MemberOption, type TaskRow } from './tasks-tab';
+import { proximaJanela } from '@/lib/fiscal/simples';
 import type { SupplierRow } from '@/lib/fiscal/simulate';
 import { deleteClientAction, regeneratePortalToken, setItemsFixed, updatePortalSettings } from '../actions';
 
@@ -312,7 +313,7 @@ export function ClientView(props: {
                     {client.tax_regime !== 'simples_nacional'
                       ? 'Empresa fora do Simples Nacional: o comprador PJ já aproveita crédito integral de IBS/CBS.'
                       : client.b2b_opportunity
-                        ? `Acima do limite de ${threshold}%. No Simples padrão, o comprador PJ só aproveita como crédito o IBS/CBS recolhido dentro do DAS. Vale simular o recolhimento “por fora” (Simples Híbrido) antes da próxima janela de opção.`
+                        ? `Acima do limite de ${threshold}%. No Simples padrão, o comprador PJ só aproveita como crédito o IBS/CBS recolhido dentro do DAS. Vale simular o recolhimento “por fora” (Simples Híbrido) antes da próxima janela de escolha: ${proximaJanela().texto}.`
                         : `Abaixo do limite de ${threshold}% configurado no escritório.`}
                   </p>
                 </div>
@@ -354,8 +355,8 @@ export function ClientView(props: {
                   <ul className="mt-4 space-y-3 text-sm text-slate-600">
                     {[
                       <>Use o PDF com a marca da <strong>{office.name}</strong> para agendar uma reunião estratégica de 20 minutos.</>,
-                      <>Mostre quanto do faturamento depende de compradores PJ que, a partir de 2027, vão comparar o crédito de IBS/CBS de cada fornecedor.</>,
-                      <>Simule os dois cenários (Simples padrão × recolhimento por fora) e leve a recomendação antes da próxima janela de opção.</>,
+                      <>Mostre quanto do faturamento depende de compradores PJ que, a partir de março de 2027, vão comparar o crédito de IBS/CBS de cada fornecedor.</>,
+                      <>Simule os dois cenários (Simples padrão × recolhimento por fora) e leve a recomendação antes da próxima janela: {proximaJanela().texto}.</>,
                     ].map((t, i) => (
                       <li key={i} className="flex items-start gap-2.5">
                         <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />

@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { monthLabel, ReportFrame } from '@/components/report/report-frame';
 import { formatBRL, formatCnpj, REGIME_LABEL } from '@/lib/format';
+import { ANEXOS, proximaJanela } from '@/lib/fiscal/simples';
 import { simulate } from '@/lib/fiscal/simulate';
 import { appName, getContext, type ClientRow } from '@/lib/session';
 import { loadSimulation } from '@/lib/sim-data';
@@ -19,7 +20,7 @@ export default async function SimulationReport({ params }: { params: Promise<{ i
   const r = simulate(client.tax_regime, p);
   const isSimples = !!r.simples;
   const rows = isSimples ? r.simples!.outside.rows : r.rows;
-  const last = rows[rows.length - 1]!;
+  const focus = r.focus;
   const max = Math.max(1, ...rows.map((x) => x.total), ...(isSimples ? r.simples!.inside.rows.map((x) => x.total) : []));
 
   return (
@@ -46,12 +47,12 @@ export default async function SimulationReport({ params }: { params: Promise<{ i
           <p className="mt-1 text-lg font-bold text-slate-900">{formatBRL(r.baseline)}</p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-          <p className="text-xs text-slate-500">{isSimples ? 'IBS/CBS por fora, 2033' : 'Estimativa 2033'}</p>
-          <p className="mt-1 text-lg font-bold text-slate-900">{formatBRL(last.total)}</p>
+          <p className="text-xs text-slate-500">{isSimples ? 'DAS + IBS/CBS por fora (ano)' : 'Estimativa 2033'}</p>
+          <p className="mt-1 text-lg font-bold text-slate-900">{formatBRL(focus.total)}</p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
           <p className="text-xs text-slate-500">Diferença por ano</p>
-          <p className={`mt-1 text-lg font-bold ${last.delta > 0 ? 'text-red-600' : 'text-emerald-600'}`}>{last.delta > 0 ? '+' : ''}{formatBRL(last.delta)}</p>
+          <p className={`mt-1 text-lg font-bold ${focus.delta > 0 ? 'text-red-600' : 'text-emerald-600'}`}>{focus.delta > 0 ? '+' : ''}{formatBRL(focus.delta)}</p>
         </div>
       </section>
 
@@ -59,12 +60,15 @@ export default async function SimulationReport({ params }: { params: Promise<{ i
         <section className="grid grid-cols-2 gap-4 text-sm">
           <div className="rounded-xl border border-slate-200 p-4">
             <p className="text-xs text-slate-500">Crédito para clientes PJ — ficando no Simples</p>
-            <p className="mt-1 font-bold text-slate-900">{formatBRL(r.simples!.inside.creditToBuyers2033)} por ano</p>
+            <p className="mt-1 font-bold text-slate-900">{formatBRL(r.simples!.inside.creditNow)} por ano</p>
           </div>
           <div className="rounded-xl border border-slate-200 p-4">
             <p className="text-xs text-slate-500">Crédito para clientes PJ — IBS/CBS por fora</p>
-            <p className="mt-1 font-bold text-slate-900">{formatBRL(r.simples!.outside.creditToBuyers2033)} por ano</p>
+            <p className="mt-1 font-bold text-slate-900">{formatBRL(r.simples!.outside.creditNow)} por ano</p>
           </div>
+          <p className="col-span-2 text-[11px] leading-relaxed text-slate-600">
+            Valores de um ano nas regras de 2027 e 2028. A escolha vale por semestre; próxima janela: {proximaJanela().texto}. O custo extra considera que o preço de venda não muda.
+          </p>
         </section>
       )}
 
@@ -109,7 +113,7 @@ export default async function SimulationReport({ params }: { params: Promise<{ i
       <section className="rounded-xl bg-slate-50 p-4 text-[11px] leading-relaxed text-slate-600">
         <p className="mb-1 font-semibold text-slate-800">Premissas</p>
         Faturamento anual {formatBRL(p.annualRevenue)} · vendas para empresas {p100(p.b2bShare)} · compras com crédito {p100(p.purchasesShare)} do faturamento ·{' '}
-        {isSimples ? `DAS efetivo ${p100(p.dasRate)} (consumo ${p100(p.dasConsumptionShare)} do DAS)` : `PIS/Cofins ${p100(p.pisCofinsRate)} e ICMS/ISS ${p100(p.icmsIssRate)} do faturamento`} · mix: integral {p100(p.mix.integral)}, redução 60% {p100(p.mix.reducao_60)}, redução 30% {p100(p.mix.reducao_30)}, zero {p100(p.mix.zero)} · CBS {p100(p.cbsRate)} (referência 2027, Resolução do Senado nº 61/2026) · IBS cheio {p100(p.ibsRate)} (estimativa CGIBS). Transição: PIS/Cofins acabam em 2027; ICMS/ISS caem 10% ao ano de 2029 a 2032 e acabam em 2033.
+        {isSimples ? `DAS efetivo ${p100(r.simples!.das.efetiva)} (Anexo ${p.anexo}, ${ANEXOS[p.anexo].nome.toLowerCase()}, ${p.dasManual === null ? `${r.simples!.das.faixa}ª faixa` : 'informado pelo escritório'})` : `PIS/Cofins ${p100(p.pisCofinsRate)} e ICMS/ISS ${p100(p.icmsIssRate)} do faturamento`} · mix: integral {p100(p.mix.integral)}, redução 60% {p100(p.mix.reducao_60)}, redução 30% {p100(p.mix.reducao_30)}, zero {p100(p.mix.zero)} · CBS {p100(p.cbsRate)} (referência 2027, Resolução do Senado nº 61/2026) · IBS cheio {p100(p.ibsRate)} (estimativa CGIBS). Transição: a cobrança de CBS e IBS começa em 1º/3/2027; ICMS/ISS caem 10% ao ano de 2029 a 2032 e acabam em 2033.
       </section>
     </ReportFrame>
   );

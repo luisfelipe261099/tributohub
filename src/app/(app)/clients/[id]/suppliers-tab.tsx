@@ -86,7 +86,7 @@ export function SuppliersTab({
         </table>
       </div>
       <p className="text-xs leading-relaxed text-slate-500">
-        Com IBS/CBS, quem compra de empresa do regime normal recupera o imposto como crédito. Comprando de Simples, o crédito se limita ao que está embutido no DAS; de MEI, praticamente não há crédito. Use isso para negociar preço ou trocar de fornecedor. Valores estimados com as alíquotas cheias de 2033 e as premissas da aba Simulação.
+        Com IBS/CBS, quem compra de empresa do regime normal recupera o imposto como crédito. Comprando de Simples, o crédito se limita ao que está embutido no DAS; de MEI, praticamente não há crédito. Use isso para negociar preço ou trocar de fornecedor. Valores de um ano nas regras de 2027 e 2028: fornecedor do regime normal gera cerca de 10,5% de crédito; do Simples, cerca de 1,3% (comércio com R$ 1 milhão de receita por ano). A diferença muda a partir de 2029, com o IBS.
       </p>
     </div>
   );

@@ -4,7 +4,8 @@ import { useMemo, useState, useTransition } from 'react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import { formatBRL } from '@/lib/format';
-import { mergePremises, simulate, type SimPremises, type YearRow } from '@/lib/fiscal/simulate';
+import { ANEXO_KEYS, ANEXOS, proximaJanela, type Anexo } from '@/lib/fiscal/simples';
+import { dasOf, mergePremises, simulate, type SimPremises, type YearRow } from '@/lib/fiscal/simulate';
 import type { TaxRegime } from '@/lib/fiscal/types';
 import { saveSimSettings } from '../actions';
 
@@ -92,6 +93,11 @@ export function SimulationTab(props: SimProps) {
     setP((old) => ({ ...old, [k]: v }));
     setDirty(true);
   };
+  /** Mudou receita ou anexo: volta a usar a alíquota da tabela */
+  const setSimples = (patch: Partial<Pick<SimPremises, 'anexo' | 'annualRevenue'>>) => {
+    setP((old) => ({ ...old, ...patch, dasManual: null }));
+    setDirty(true);
+  };
   const setMix = (k: keyof SimPremises['mix'], v: number) => {
     setP((old) => ({ ...old, mix: { ...old.mix, [k]: v } }));
     setDirty(true);
@@ -119,7 +125,8 @@ export function SimulationTab(props: SimProps) {
     });
 
   const rows = isSimples ? result.simples!.outside.rows : result.rows;
-  const last = rows[rows.length - 1]!;
+  const focus = result.focus;
+  const das = dasOf(p);
 
   return (
     <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
@@ -143,7 +150,11 @@ export function SimulationTab(props: SimProps) {
               min={0}
               step={1000}
               value={Math.round(p.annualRevenue)}
-              onChange={(e) => set('annualRevenue', Math.max(0, Number(e.target.value) || 0))}
+              onChange={(e) => {
+                const v = Math.max(0, Number(e.target.value) || 0);
+                if (isSimples) setSimples({ annualRevenue: v });
+                else set('annualRevenue', v);
+              }}
               className="w-full rounded-lg bg-transparent px-2 py-2 text-sm outline-none"
             />
           </div>
@@ -155,9 +166,31 @@ export function SimulationTab(props: SimProps) {
         </div>
 
         {isSimples ? (
-          <div className="grid grid-cols-2 gap-3">
-            <PctInput label="Alíquota efetiva do DAS" value={p.dasRate} onChange={(v) => set('dasRate', v)} max={50} />
-            <PctInput label="Parte do DAS que é consumo" value={p.dasConsumptionShare} onChange={(v) => set('dasConsumptionShare', v)} hint="PIS/Cofins/ICMS/ISS dentro do DAS" />
+          <div className="space-y-3">
+            <label className="block">
+              <span className="text-xs font-medium text-slate-600">Anexo da atividade principal</span>
+              <select
+                value={p.anexo}
+                onChange={(e) => setSimples({ anexo: e.target.value as Anexo })}
+                className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[var(--brand)]/30"
+              >
+                {ANEXO_KEYS.map((k) => (
+                  <option key={k} value={k}>
+                    Anexo {k} · {ANEXOS[k].nome}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <PctInput
+              label="Alíquota efetiva do DAS"
+              value={das.efetiva}
+              onChange={(v) => set('dasManual', v > 0 ? v : null)}
+              max={50}
+              hint={p.dasManual === null ? `Pela tabela do Anexo ${p.anexo}, ${das.faixa}ª faixa. Edite se o extrato mostrar outra.` : 'Informada por você. Mude a receita ou o anexo para voltar à tabela.'}
+            />
+            {result.simples?.aboveSublimit && (
+              <p className="text-[11px] leading-snug text-amber-700">Acima de R$ 3,6 milhões o ICMS/ISS e o IBS saem do DAS: esta simulação fica incompleta.</p>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-3">
@@ -196,7 +229,7 @@ export function SimulationTab(props: SimProps) {
 
       <section className="space-y-5">
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-          <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Resultado em 2033 (reforma completa)</p>
+          <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{isSimples ? 'Resultado por ano, nas regras de 2027 e 2028' : 'Resultado em 2033 (reforma completa)'}</p>
           <p className="mt-2 text-lg font-semibold text-slate-900 sm:text-xl">{result.headline}</p>
           <div className="mt-5 grid gap-3 sm:grid-cols-3">
             <div className="rounded-lg bg-slate-50 p-3">
@@ -204,14 +237,14 @@ export function SimulationTab(props: SimProps) {
               <p className="mt-0.5 text-base font-bold text-slate-900">{formatBRL(result.baseline)}</p>
             </div>
             <div className="rounded-lg bg-slate-50 p-3">
-              <p className="text-[11px] text-slate-500">{isSimples ? 'Por fora do Simples, em 2033' : 'Estimativa em 2033'}</p>
-              <p className="mt-0.5 text-base font-bold text-slate-900">{formatBRL(last.total)}</p>
+              <p className="text-[11px] text-slate-500">{isSimples ? 'DAS + IBS/CBS por fora (ano)' : 'Estimativa em 2033'}</p>
+              <p className="mt-0.5 text-base font-bold text-slate-900">{formatBRL(focus.total)}</p>
             </div>
-            <div className={`rounded-lg p-3 ${last.delta > 0 ? 'bg-red-50' : 'bg-emerald-50'}`}>
+            <div className={`rounded-lg p-3 ${focus.delta > 0 ? 'bg-red-50' : 'bg-emerald-50'}`}>
               <p className="text-[11px] text-slate-500">Diferença por ano</p>
-              <p className={`mt-0.5 text-base font-bold ${last.delta > 0 ? 'text-red-700' : 'text-emerald-700'}`}>
-                {last.delta > 0 ? '+' : ''}
-                {formatBRL(last.delta)}
+              <p className={`mt-0.5 text-base font-bold ${focus.delta > 0 ? 'text-red-700' : 'text-emerald-700'}`}>
+                {focus.delta > 0 ? '+' : ''}
+                {formatBRL(focus.delta)}
               </p>
             </div>
           </div>
@@ -219,18 +252,21 @@ export function SimulationTab(props: SimProps) {
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <div className="rounded-lg border border-slate-200 p-3">
                 <p className="text-[11px] text-slate-500">Crédito que os clientes PJ recebem — ficando no Simples</p>
-                <p className="mt-0.5 text-base font-bold text-slate-900">{formatBRL(result.simples.inside.creditToBuyers2033)}/ano</p>
+                <p className="mt-0.5 text-base font-bold text-slate-900">{formatBRL(result.simples.inside.creditNow)}/ano</p>
               </div>
               <div className="rounded-lg border border-[var(--brand)]/30 bg-[var(--brand)]/5 p-3">
                 <p className="text-[11px] text-slate-500">Crédito que os clientes PJ recebem — IBS/CBS por fora</p>
-                <p className="mt-0.5 text-base font-bold text-slate-900">{formatBRL(result.simples.outside.creditToBuyers2033)}/ano</p>
+                <p className="mt-0.5 text-base font-bold text-slate-900">{formatBRL(result.simples.outside.creditNow)}/ano</p>
               </div>
+              <p className="text-xs leading-relaxed text-slate-600 sm:col-span-2">
+                A escolha vale por semestre e pode ser refeita. Próxima janela: <strong>{proximaJanela().texto}</strong>. O custo extra considera que o preço de venda não muda.
+              </p>
             </div>
           )}
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-          <h3 className="mb-4 text-sm font-semibold text-slate-900">Imposto sobre consumo por ano</h3>
+          <h3 className="mb-4 text-sm font-semibold text-slate-900">{isSimples ? "DAS e IBS/CBS por ano" : "Imposto sobre consumo por ano"}</h3>
           <Bars
             series={
               isSimples
@@ -269,7 +305,9 @@ export function SimulationTab(props: SimProps) {
                 ))}
               </tbody>
             </table>
-            {isSimples && <p className="mt-2 text-[11px] text-slate-400">Tabela do cenário &ldquo;IBS/CBS por fora do Simples&rdquo;.</p>}
+            <p className="mt-2 text-[11px] text-slate-400">
+              {isSimples && <>Tabela do cenário &ldquo;IBS/CBS por fora do Simples&rdquo;. </>}2027 conta a cobrança a partir de 1º de março.
+            </p>
           </div>
         </div>
 

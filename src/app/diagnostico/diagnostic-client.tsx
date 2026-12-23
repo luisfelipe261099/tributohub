@@ -7,8 +7,8 @@ import { submitLead, type LeadState } from './actions';
 
 const BRAND = '#4F46E5';
 const SEM = {
-  vermelho: { label: 'Crítico', cls: 'bg-red-50 text-red-700 border-red-200', bar: '#ef4444', text: 'Há erros que podem fazer a nota ser rejeitada ou o imposto sair errado a partir de 2027.' },
-  amarelo: { label: 'Atenção', cls: 'bg-amber-50 text-amber-700 border-amber-200', bar: '#f59e0b', text: 'A base está boa, mas há pontos para ajustar antes de 2027.' },
+  vermelho: { label: 'Crítico', cls: 'bg-red-50 text-red-700 border-red-200', bar: '#ef4444', text: 'Há erros que podem fazer a nota ser rejeitada ou o imposto sair errado a partir de março de 2027.' },
+  amarelo: { label: 'Atenção', cls: 'bg-amber-50 text-amber-700 border-amber-200', bar: '#f59e0b', text: 'A base está boa, mas há pontos para ajustar antes de março de 2027.' },
   verde: { label: 'Pronto', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200', bar: '#10b981', text: 'As notas analisadas já estão preparadas para IBS e CBS.' },
   sem_dados: { label: 'Sem dados', cls: 'bg-slate-50 text-slate-600 border-slate-200', bar: '#94a3b8', text: 'Não encontramos itens de venda suficientes para avaliar.' },
 } as const;

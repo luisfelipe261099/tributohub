@@ -3,6 +3,7 @@
  *
  * pc = PIS + Cofins. A partir da cobrança da CBS (1º/3/2027), essa mesma fatia vira CBS + IBS
  *      (ex.: Anexo I: 12,74% + 2,76% = 15,50% → 15,33% de CBS + 0,17% de IBS — Resolução CGSN 196/2026).
+ * Indústria: em 2027 a venda de produto próprio passa ao Anexo I; o II fica só para produto com IPI mantido (Resolução CGSN 190/2026).
  * ii = ICMS ou ISS. Migra para o IBS em 10/20/30/40% de 2029 a 2032 e por inteiro em 2033.
  */
 export type Anexo = 'I' | 'II' | 'III' | 'IV' | 'V';
@@ -19,11 +20,11 @@ const F = (ate: number, aliq: number, ded: number, pc: number, ii: number): Faix
 
 export const ANEXOS: Record<Anexo, { nome: string; faixas: Faixa[] }> = {
   I: {
-    nome: 'Comércio',
+    nome: 'Comércio e indústria',
     faixas: [F(180e3, 4, 0, 15.5, 34), F(360e3, 7.3, 5940, 15.5, 34), F(720e3, 9.5, 13860, 15.5, 33.5), F(1.8e6, 10.7, 22500, 15.5, 33.5), F(3.6e6, 14.3, 87300, 15.5, 33.5), F(4.8e6, 19, 378000, 34.4, 0)],
   },
   II: {
-    nome: 'Indústria',
+    nome: 'Indústria com IPI mantido (Zona Franca)',
     faixas: [F(180e3, 4.5, 0, 14, 32), F(360e3, 7.8, 5940, 14, 32), F(720e3, 10, 13860, 14, 32), F(1.8e6, 11.2, 22500, 14, 32), F(3.6e6, 14.7, 85500, 14, 32), F(4.8e6, 30, 720000, 25.5, 0)],
   },
   III: {

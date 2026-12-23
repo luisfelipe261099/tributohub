@@ -13,6 +13,12 @@ import { simulate, defaultPremises, mergePremises, analyzeSuppliers, annualizeFa
 import { aliquotaSimples, parcelaIbsCbs, proximaJanela, type Anexo } from '../src/lib/fiscal/simples';
 import { revalidate, summarizeChanges, type StoredItem } from '../src/lib/fiscal/audit/reaudit';
 import { buildSupplierFiles } from '../src/lib/demo';
+import { aliquotaDaNota, janela } from '../src/lib/aliquota/calculo';
+import { calcular, clienteDaLista, clienteDoExtrato } from '../src/lib/aliquota/carteira';
+import { codificar, decodificar } from '../src/lib/aliquota/codigo';
+import { lerExtrato } from '../src/lib/aliquota/extrato';
+import { lerLista } from '../src/lib/aliquota/lista';
+import { paginaDoResultado } from '../src/lib/aliquota/mensagem';
 
 const rules: TaxRule[] = [
   ['', '000001', 'NCM'], ['19059090', '200003', 'NCM'], ['09012', '200003', 'NCM'], ['0401', '200003', 'NCM'],
@@ -254,6 +260,41 @@ t('reauditoria sem XML: regra nova muda o resultado só de quem casa', () => {
   assert.ok(changes.every((c) => stored.find((s) => s.id === c.id)!.ncm?.startsWith('0409')));
   const sum = summarizeChanges(changes).get('c1')!;
   assert.ok(sum.better > 0);
+});
+
+// ---------------------------------------------------------------------------
+// Alíquota do mês (nota do Simples: pCBSSN e pIBSSN)
+// ---------------------------------------------------------------------------
+t('alíquota da nota bate com exemplos publicados', () => {
+  // Escola Superior ESN: 12 meses de R$ 1,2 milhão, Anexo I
+  const a = aliquotaDaNota('I', 1_200_000);
+  assert.deepEqual([a.faixa, a.pCBSSN, a.pIBSSN], [4, 1.3529, 0.015]);
+  // Fiscoplan: efetiva de 8,45% gera R$ 1.309,76 em R$ 100 mil
+  assert.ok(Math.abs(aliquotaDaNota('I', 1_000_000).total - 1.30976) < 0.0001);
+  assert.equal(aliquotaDaNota('I', 4_000_000).pIBSSN, null, 'na 6ª faixa o IBS sai do DAS');
+  const teto = aliquotaDaNota('III', 3_600_000);
+  assert.ok(teto.tetoIss);
+  assert.equal(teto.pCBSSN, 2.9023, 'ISS no teto de 5%: (efetiva − 5%) × 23,20%');
+  assert.deepEqual([janela('2027-03')[0], janela('2027-03')[11]], ['2026-02', '2027-01']);
+});
+
+t('extrato do PGDAS: lê meses, atividade, folha e indústria', () => {
+  const meses = Array.from({ length: 12 }, (_, i) => `${String(((10 + i) % 12) + 1).padStart(2, '0')}/${i < 2 ? 2025 : 2026} 100.000,00`).join(' ');
+  const texto = `Extrato do Simples Nacional\nCNPJ Matriz: 11.222.333/0001-81\nNome empresarial: METALURGICA AURORA LTDA\nData de abertura no CNPJ: 10/05/2014\nPeríodo de Apuração (PA): 11/2026\nReceita Bruta do PA (RPA) - Competência 90.000,00 0,00 90.000,00\nReceita bruta acumulada nos doze meses anteriores ao PA\n1.200.000,00 0,00 1.200.000,00\n(RBT12)\n2.2) Receitas Brutas Anteriores (R$)\n2.2.1) Mercado Interno\n${meses}\n2.2.2) Mercado Externo\n${meses.replace(/100\.000,00/g, '0,00')}\n2.3) Folha de Salários Anteriores (R$)\nNenhuma\n2.4) Fator r\nValor do Débito por Tributo para a Atividade (R$):\nVenda de mercadorias industrializadas pelo contribuinte, exceto para o exterior - Sem substituição tributária\nReceita Bruta Informada: R$ 90.000,00`;
+  const e = lerExtrato(texto);
+  assert.deepEqual([e.nome, e.cnpj, e.pa, e.rbt12Impresso, e.industria], ['METALURGICA AURORA LTDA', '11222333000181', '2026-11', 1_200_000, true]);
+  assert.equal(Object.keys(e.receitas).length, 13);
+  const r = calcular(clienteDoExtrato(e), '2027-03');
+  assert.equal(r.linhas[0]!.aliquota.anexo, 'I', 'indústria vai para o Anexo I em 2027');
+  assert.ok(r.previa && r.receita.valor === 1_190_000);
+  assert.throws(() => lerExtrato('um texto qualquer'), /não parece/);
+});
+
+t('link do cliente: ida e volta, e código adulterado não abre', () => {
+  const r = calcular(clienteDaLista(lerLista('Padaria Central; comércio; 1.200.000,00').linhas[0]!), '2027-03');
+  const p = paginaDoResultado(r, '2027-03', { nome: 'São José Contábil', cor: '#0F766E', zap: '41999998888' });
+  assert.deepEqual(decodificar(codificar(p)), p);
+  assert.equal(decodificar('A'.repeat(40)), null);
 });
 
 console.log(`\n${passed} testes passaram.`);
